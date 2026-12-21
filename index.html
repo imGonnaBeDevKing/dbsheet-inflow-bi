@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>dbSheet 流入経路 → 営業面談 打率 BI</title>
+<style>
+:root{
+  --ink:#0A2540;--ink2:#42607D;--ink3:#8296AA;--th:#66788C;
+  --blue:#0B6BCB;--cyan:#2CB9E7;--navy:#004F80;
+  --green:#107C41;--green-l:#DCEFE4;--green-a:rgba(16,124,65,.06);
+  --orange:#DE7C3D;--orange-a:rgba(222,124,61,.12);
+  --s0:#FFFFFF;--s1:#F4F6F9;--s2:#EDF0F4;--line:rgba(10,37,64,.11);
+  --jp:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+  --en:"Inter","Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --pad:max(clamp(21px,3.82vw,55px),env(safe-area-inset-left));
+  --ease:cubic-bezier(.22,.8,.2,1);
+  --sh1:0 13px 21px -13px rgba(10,37,64,.28);
+  --sh2:0 21px 34px -21px rgba(10,37,64,.6);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:144px}
+body{margin:0;background:var(--s1);color:var(--ink);font:400 16px/1.75 var(--jp);letter-spacing:.03em}
+h1,h2,h3,p{margin:0}
+a{color:var(--blue)}
+.num{font-family:var(--en);font-variant-numeric:tabular-nums;letter-spacing:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ヘッダー */
+.ka{word-break:keep-all;overflow-wrap:anywhere}
+.top{position:sticky;top:0;z-index:8;background:#FFFFFF;box-shadow:inset 0 -1px 0 var(--line)}
+.top-in{max-width:1597px;margin:0 auto;min-height:89px;padding:13px var(--pad);display:flex;align-items:center;gap:21px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;gap:3px;margin-right:auto;color:var(--ink);text-decoration:none}
+.brand b{font-size:21px;font-weight:700;letter-spacing:.03em;line-height:1.4}
+.brand span{font-size:13px;color:var(--ink2);letter-spacing:.1em;line-height:1.4}
+.tabs{position:relative;display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;height:34px;display:flex;align-items:center;padding:0 13px;border-radius:5px 5px 0 0;font-size:13px;font-weight:500;letter-spacing:.1em;color:var(--ink2);text-decoration:none;box-shadow:inset 0 -2px 0 transparent;transition:background 233ms var(--ease),color 233ms var(--ease),box-shadow 233ms var(--ease)}
+.tabs a:hover{background:var(--s2);color:var(--ink)}
+.tabs a[aria-selected=true]{color:var(--green);font-weight:700;background:var(--green-a);box-shadow:inset 0 -2px 0 var(--green)}
+.pane[hidden]{display:none}
+
+/* 全体像：ヒーローと同じ Excel の見た目（名前ボックス・fx・選択枠・ステータスバー） */
+.ovh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 21px}
+.ovh h2{font-size:21px;font-weight:700;line-height:1.4;letter-spacing:.03em;margin-right:auto}
+.ov{display:grid;grid-template-columns:minmax(0,610fr) minmax(0,377fr);gap:21px;align-items:start}
+.ov-l{background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line),var(--sh1);overflow:hidden}
+.ov-r{display:flex;flex-direction:column;gap:13px}
+.xbar{height:55px;display:flex;align-items:center;gap:8px;padding:0 13px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.94)}
+.xname{flex:none;width:89px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;font:500 13px/1 var(--mono);letter-spacing:.03em;background:var(--s0)}
+.xfx{flex:none;width:21px;text-align:center;font:italic 500 13px/1 Georgia,"Times New Roman",serif;color:var(--ink3)}
+.xin{flex:1;min-width:0;height:34px;display:flex;align-items:center;padding:0 13px;border:1px solid var(--line);border-radius:5px;font:500 13px/1.4 var(--mono);background:var(--s0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xgo{flex:none;height:34px;display:flex;align-items:center;padding:0 13px;border-radius:987px;background:var(--ink);color:var(--s0);font-size:13px;font-weight:500;letter-spacing:.1em;text-decoration:none;white-space:nowrap}
+.xgo:hover{background:var(--navy)}
+.sheet-wrap{overflow-x:auto;overflow-y:hidden}
+.sheet{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+.sheet th,.sheet td{border-top:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;font-size:13px;line-height:1.4}
+.sheet thead th{height:21px;background:var(--s1);color:var(--th);font:500 13px/21px var(--en);text-align:center;letter-spacing:0;position:static}
+.sheet .rn{width:34px;background:var(--s1);color:var(--th);font:500 13px/1 var(--en);text-align:center}
+.sheet thead th.on,.sheet .rn.on{background:var(--green-l);color:var(--green);font-weight:700;box-shadow:inset 0 -2px 0 var(--green)}
+.sheet .rn.on{box-shadow:inset -2px 0 0 var(--green)}
+.sheet col.crn{width:34px}.sheet col.ca{width:233px}.sheet col.cb{width:89px}.sheet col.cf{width:89px}
+.sheet .sp{display:none}
+.cell{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:55px;padding:0 8px;border:0;background:transparent;color:var(--ink);font:500 13px/1.4 var(--jp);text-align:left;cursor:cell}
+.cell:focus-visible{outline:none}
+.cell.hd{height:34px;font-weight:700;color:var(--th);letter-spacing:.07em;background:var(--s1)}
+.cell.r{justify-content:flex-end;font:600 16px/1 var(--en);font-variant-numeric:tabular-nums}
+.cell.mute{color:var(--ink3);font:500 13px/1.4 var(--jp)}
+.cell.rt{justify-content:flex-end}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--green);z-index:1}
+.cell.sel::after{content:"";position:absolute;right:-3px;bottom:-3px;width:5px;height:5px;background:var(--green);box-shadow:0 0 0 1px var(--s0)}
+.cell .nm{display:block;min-width:0;width:100%;overflow:hidden}
+.cell .nm b{display:block;font-size:13px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.hd{white-space:nowrap;overflow:hidden}
+.cell .nm span{display:block;font:400 13px/1.4 var(--jp);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .track{height:8px}
+.cell .pv{flex:none;min-width:55px;text-align:right;font:600 13px/1 var(--en)}
+.sheet tr.tot .cell{font-weight:700;background:var(--green-a)}
+.xstatus{display:flex;align-items:center;flex-wrap:wrap;gap:3px 13px;min-height:34px;padding:0 13px;border-top:1px solid var(--line);background:rgba(255,255,255,.94);font:500 13px/1.4 var(--jp);letter-spacing:.07em;color:var(--ink2)}
+.xstatus b{font-family:var(--en);color:var(--ink)}
+.xstatus .dot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-l)}
+.xstatus .sep{width:1px;height:13px;background:var(--line)}
+.card{display:block;background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);padding:13px 21px;color:var(--ink);text-decoration:none;transition:box-shadow 233ms var(--ease)}
+a.card:hover{box-shadow:inset 0 0 0 1px var(--blue),var(--sh1)}
+.card .ct{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;letter-spacing:.07em;margin-bottom:8px}
+.card .ct span{font-weight:500;color:var(--blue)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 13px;font-size:13px;line-height:1.4;align-items:baseline}
+.kv b{font:700 21px/1.4 var(--en);text-align:right;font-variant-numeric:tabular-nums}
+.kv b small{font-size:13px;font-weight:600;margin-left:3px}
+.kp4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kp4 .tile{min-height:0;padding:13px;border-radius:8px;gap:3px}
+.kp4 .tile .v{font-size:34px}
+.kp4 .tile .v small{font-size:13px}
+.kp4 .tile .v.wait{font-size:16px;padding:8px 0}
+#ov-bn .call{padding:13px}
+#ov-bn .call p{display:none}
+#ov-bn a{color:inherit;text-decoration:none;display:block}
+
+main{max-width:1597px;margin:0 auto;padding:21px var(--pad) 55px;display:flex;flex-direction:column;gap:55px}
+section{display:flex;flex-direction:column;gap:21px}
+.sh{display:flex;flex-direction:column;gap:5px}
+.sh h2{font-size:21px;font-weight:700;line-height:1.4;letter-spacing:.03em}
+.sh p{font-size:13px;color:var(--ink2);letter-spacing:.07em;line-height:1.75;max-width:987px}
+.panel{background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);padding:21px}
+.panel h3{font-size:16px;font-weight:700;line-height:1.4;margin-bottom:13px}
+.note{font-size:13px;color:var(--ink2);line-height:1.75}
+.small{font-size:13px}
+
+/* 計測の 4 工程 */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.step{background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);padding:21px;display:flex;flex-direction:column;gap:8px}
+.step .k{font:500 13px/1 var(--mono);color:var(--blue);letter-spacing:.1em}
+.step b{font-size:16px;line-height:1.4}
+.step p{font-size:13px;color:var(--ink2);line-height:1.75}
+
+/* 数の札 */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.tile{background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);padding:21px;display:flex;flex-direction:column;gap:5px;min-height:144px}
+.tile .lb{font-size:13px;font-weight:500;letter-spacing:.1em;color:var(--ink2);line-height:1.4}
+.tile .v{font:700 55px/1.1 var(--en);letter-spacing:0;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:21px;font-weight:600;margin-left:3px}
+.tile .v.wait{font:500 21px/1.4 var(--jp);color:var(--ink3);letter-spacing:.07em;padding:13px 0}
+.tile .f{font-size:13px;color:var(--ink3);line-height:1.4;margin-top:auto}
+.tile.mini .v{font-size:34px}
+.tile.mini .v small{font-size:16px}
+
+/* 状態の札（色だけで分けない：印＋語） */
+.st{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:987px;font-size:13px;font-weight:500;letter-spacing:.07em;line-height:1;white-space:nowrap;color:var(--ink)}
+.st i{font-style:normal;font:700 13px/1 var(--en)}
+.st.ok{background:var(--green-l)} .st.ok i{color:var(--green)}
+.st.wait{background:var(--s2)} .st.wait i{color:var(--ink3)}
+.st.gap{background:var(--orange-a)} .st.gap i{color:var(--orange)}
+.st.have{background:rgba(11,107,203,.08)} .st.have i{color:var(--blue)}
+
+/* 段の表 */
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 13px;align-items:center}
+select,input[type=number],input[type=text],textarea{font:400 16px/1.4 var(--jp);color:var(--ink);background:var(--s0);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-height:34px}
+select:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+label.inl{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;letter-spacing:.1em;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:0 13px;border-radius:5px;border:0;background:var(--s2);color:var(--ink);font:500 13px/1 var(--jp);letter-spacing:.1em;cursor:pointer;transition:background 233ms var(--ease)}
+.btn:hover{background:#E4E8EE}
+.btn.pri{background:var(--blue);color:var(--s0);border-radius:987px;padding:0 21px}
+.btn.pri:hover{background:var(--navy)}
+.btn.dng{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+
+.fun{display:flex;flex-direction:column}
+.fr{display:grid;grid-template-columns:minmax(0,233fr) minmax(0,233fr) 89px minmax(0,377fr) 89px;gap:13px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.fr:first-child{border-top:0}
+.fr.hd{font-size:13px;font-weight:500;color:var(--th);letter-spacing:.1em;padding:0 0 8px}
+.fr .nm b{display:block;font-size:16px;line-height:1.4}
+.fr .nm span{font-size:13px;color:var(--ink2);line-height:1.4;display:block}
+.fr .src{font-size:13px;color:var(--ink2);line-height:1.4;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.fr .cnt{font:600 21px/1.4 var(--en);text-align:right;font-variant-numeric:tabular-nums}
+.fr .cnt.none{font:500 13px/1.4 var(--jp);color:var(--ink3)}
+.rate{display:flex;align-items:center;gap:8px}
+.track{position:relative;flex:1;height:13px;background:var(--s2);border-radius:3px}
+.bar{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:3px;min-width:2px;transition:width 610ms var(--ease)}
+.bar.short{background:var(--orange)}
+.tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:1px}
+.rate .pv{font:600 16px/1 var(--en);min-width:55px;text-align:right;font-variant-numeric:tabular-nums}
+.rate .pv.none{font:500 13px/1.4 var(--jp);color:var(--ink3)}
+.tg{display:flex;align-items:center;gap:3px;font-size:13px;color:var(--ink2)}
+.tg input{width:55px;min-height:34px;padding:3px 5px;text-align:right;font-family:var(--en)}
+
+.call{display:flex;gap:13px;align-items:flex-start;padding:21px;border-radius:13px;background:var(--orange-a)}
+.call.calm{background:var(--s2)}
+.call .ic{flex:none;width:34px;height:34px;border-radius:50%;background:var(--s0);display:flex;align-items:center;justify-content:center;font:700 16px/1 var(--en);color:var(--orange)}
+.call.calm .ic{color:var(--ink3)}
+.call b{display:block;font-size:16px;line-height:1.4;margin-bottom:3px}
+.call p{font-size:13px;color:var(--ink);line-height:1.75}
+
+/* 推移の小さなグラフ */
+.sm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.sm .panel{padding:13px 13px 8px}
+.sm h3{margin-bottom:3px;font-size:13px;letter-spacing:.07em}
+.sm .now{font:700 21px/1.4 var(--en);font-variant-numeric:tabular-nums}
+.sm .fm{font-size:13px;color:var(--ink3)}
+svg text{font-family:var(--en);font-size:13px;fill:var(--ink3)}
+svg .ln{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg .dt{fill:var(--blue);stroke:var(--s0);stroke-width:2}
+svg .gr{stroke:var(--line);stroke-width:1}
+svg .hit{fill:transparent;cursor:crosshair}
+
+/* 横棒の一覧 */
+.hb{display:flex;flex-direction:column;gap:3px}
+.hr{display:grid;grid-template-columns:minmax(0,233fr) minmax(0,377fr) minmax(0,233fr);gap:13px;align-items:center;min-height:34px;padding:3px 5px;border-radius:5px}
+.hr:hover{background:var(--s1)}
+.hr .l{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.hr .t{font-size:13px;color:var(--ink2);line-height:1.4}
+.hr .track{height:13px}
+.hr .ref{position:absolute;top:-5px;bottom:-5px;width:1px;background:var(--ink3)}
+
+/* 入力 */
+.grid-wrap{overflow-x:auto;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px;text-align:left;vertical-align:middle;border-top:1px solid var(--line);font-size:13px;line-height:1.4}
+thead th{border-top:0;background:var(--s1);color:var(--th);font-weight:500;letter-spacing:.07em;white-space:nowrap;position:sticky;top:0}
+td.r,th.r{text-align:right}
+.mg input{width:89px;text-align:right;font-family:var(--en);font-size:13px;min-height:34px}
+.mg input[type=text]{width:89px;text-align:left}
+.io{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px}
+textarea{width:100%;min-height:89px;font:400 13px/1.4 var(--mono)}
+.msg{font-size:13px;color:var(--ink2);min-height:21px}
+
+/* サイトの表 */
+.sitetab td{white-space:nowrap}
+.sitetab td.nm{white-space:normal;min-width:144px}
+.sitetab th{cursor:pointer}
+.sitetab th[aria-sort]::after{content:"";display:inline-block;margin-left:3px;border:5px solid transparent;vertical-align:middle}
+.sitetab th[aria-sort=ascending]::after{border-bottom-color:var(--ink2);margin-top:-5px}
+.sitetab th[aria-sort=descending]::after{border-top-color:var(--ink2);margin-top:5px}
+.yes{color:var(--green);font-weight:700} .no{color:var(--orange);font-weight:700}
+.mk{font-weight:700;font-family:var(--en)}
+
+/* 事例の表 */
+.mx td{text-align:center;font-family:var(--en);font-weight:600;min-width:55px}
+.mx td.z{color:var(--ink3);font-weight:400}
+.mx th.rh{white-space:nowrap;position:sticky;left:0;background:var(--s0);z-index:1}
+.mx thead th.rh{background:var(--s1);z-index:2}
+.mx thead th{writing-mode:horizontal-tb;white-space:normal;min-width:55px;vertical-align:bottom}
+.docs li{font-size:13px;line-height:1.75}
+
+/* 穴 */
+.gaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.gp{background:var(--s0);border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);padding:21px;display:flex;flex-direction:column;gap:8px}
+.gp .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gp .no{font:700 13px/1 var(--mono);color:var(--ink2)}
+.gp b{font-size:16px;line-height:1.4}
+.gp p{font-size:13px;line-height:1.75}
+.gp p span{color:var(--ink2);font-weight:500;letter-spacing:.07em}
+
+.tip{position:fixed;z-index:21;pointer-events:none;max-width:233px;padding:8px 13px;border-radius:8px;background:var(--ink);color:var(--s0);font-size:13px;line-height:1.4;box-shadow:var(--sh2);opacity:0;transition:opacity 144ms}
+.tip.on{opacity:1}
+footer{max-width:1597px;margin:0 auto;padding:0 var(--pad) 55px;font-size:13px;color:var(--ink3)}
+
+@media (max-width:1220px){
+  .ov{grid-template-columns:minmax(0,1fr)}
+  .ov-r{display:contents}
+  #ov-kp{order:-2} #ov-bn{order:-1}
+}
+@media (max-width:987px){
+  .steps,.tiles,.sm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gaps,.io{grid-template-columns:minmax(0,1fr)}
+  .fr{grid-template-columns:minmax(0,1fr) 89px;grid-template-areas:"nm cnt" "src src" "rate rate" "tg tg";row-gap:8px}
+  .fr .nm{grid-area:nm} .fr .cnt{grid-area:cnt} .fr .src{grid-area:src} .fr .rate{grid-area:rate} .fr .tg{grid-area:tg}
+  .fr.hd{display:none}
+}
+@media (max-width:610px){
+  .sheet col.crn{width:21px}.sheet col.ca{width:auto}.sheet col.cb{width:55px}.sheet col.ce{width:55px}.sheet col.c-h{width:0}
+  .sheet .pc{display:none}.sheet .sp{display:inline}
+  .cell .st{padding:0 5px}
+  .sheet .c-h{display:none}
+  .sheet .rn{width:21px}
+  .cell{height:55px;padding:0 5px}
+  .cell .nm span{display:none}
+  .cell .track{display:none}
+  .cell.r{font-size:13px}
+  .cell .pv{min-width:0}
+  .xname{width:55px}.xgo{padding:0 8px}
+  .xstatus .sep{display:none}
+  .kp4 .tile .v{font-size:21px}
+  .steps,.tiles,.sm{grid-template-columns:minmax(0,1fr)}
+  .tile{min-height:0}
+  .tile .v{font-size:34px}
+  .hr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"l t" "b b"}
+  .hr .l{grid-area:l} .hr .t{grid-area:t;text-align:right} .hr .track{grid-area:b}
+  .panel{padding:13px}
+  .call{padding:13px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top{position:static}.btn,.io,.nav{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#overview"><b class="ka">dbSheet 流入経路 → 営業面談 打率 BI</b><span id="stamp">測定：—</span></a>
+    <nav class="tabs" role="tablist" aria-label="画面の切り替え">
+      <a role="tab" id="tab-overview" href="#overview" data-tab="overview" aria-controls="overview">全体像</a><a role="tab" id="tab-funnel" href="#funnel" data-tab="funnel" aria-controls="funnel">5 段の打率</a><a role="tab" id="tab-trend" href="#trend" data-tab="trend" aria-controls="trend">推移</a><a role="tab" id="tab-factors" href="#factors" data-tab="factors" aria-controls="factors">要因</a><a role="tab" id="tab-input" href="#input" data-tab="input" aria-controls="input">数値を入れる</a><a role="tab" id="tab-site" href="#site" data-tab="site" aria-controls="site">サイトの測定</a><a role="tab" id="tab-content" href="#content" data-tab="content" aria-controls="content">中身</a><a role="tab" id="tab-gaps" href="#gaps" data-tab="gaps" aria-controls="gaps">計測の穴</a><a role="tab" id="tab-method" href="#method" data-tab="method" aria-controls="method">測り方</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="overview" class="pane" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="ovh">
+      <h2 class="ka">流入経路から<wbr>営業面談までの<wbr>全体像</h2>
+      <label class="inl">期間 <select class="period" id="period-ov" aria-label="全体像の期間"></select></label>
+      <span class="note">セルを選ぶと式が出ます。詳しくはヘッダーのタブで切り替えます。</span>
+    </div>
+    <div class="ov">
+      <div class="ov-l">
+        <div class="xbar"><span class="xname" id="xname" aria-label="選んだセル">E11</span><span class="xfx" aria-hidden="true">fx</span><span class="xin" id="xin" role="status">—</span><a class="xgo" id="xgo" href="#funnel">詳しく</a></div>
+        <div class="sheet-wrap"><table class="sheet" id="sheet" aria-label="流入経路ごとの営業面談までのシート"></table></div>
+        <div class="xstatus" id="xstatus"></div>
+      </div>
+      <aside class="ov-r" aria-label="要点">
+        <a class="card" id="ov-kp" href="#trend"><span class="ct">4 つの打率（全経路）<span>推移 →</span></span><div class="kp4" id="kpis"></div></a>
+        <div id="ov-bn"></div>
+        <a class="card" href="#site"><span class="ct">サイトの測定（42 ページ × 2 幅）<span>サイトの測定 →</span></span><div class="kv" id="ov-site"></div></a>
+        <a class="card" href="#gaps"><span class="ct">計測の穴<span>計測の穴 →</span></span><div class="kv" id="ov-gaps"></div></a>
+      </aside>
+    </div>
+  </section>
+
+  <section id="funnel" class="pane" role="tabpanel" aria-labelledby="tab-funnel" hidden>
+    <div class="sh">
+      <h2>流入から営業面談までの 5 段と、段ごとの打率</h2>
+      <p>棒は「前の段から次の段へ進んだ割合」（0〜100%）。縦の線は目標。目標（%）は右の欄に入れます。流入経路を選ぶと、その経路だけの数になります。</p>
+    </div>
+    <div class="ctrl">
+      <label class="inl">期間 <select class="period" id="period"></select></label>
+      <label class="inl">流入経路 <select class="chsel" id="ch-funnel"></select></label>
+      <span class="note" id="period-note"></span>
+    </div>
+    <div class="panel"><div class="fun" id="fun"></div></div>
+    <div id="bottleneck"></div>
+  </section>
+
+  <section id="trend" class="pane" role="tabpanel" aria-labelledby="tab-trend" hidden>
+    <div class="sh">
+      <h2>月ごとの打率</h2>
+      <p>4 つの打率を、それぞれの目盛りで並べています（1 枚に 2 つの目盛りを重ねない）。点に触れると値が出ます。</p>
+    </div>
+    <div class="ctrl"><label class="inl">流入経路 <select class="chsel" id="ch-trend"></select></label></div>
+    <div class="sm" id="sm"></div>
+  </section>
+
+  <section id="factors" class="pane" role="tabpanel" aria-labelledby="tab-factors" hidden>
+    <div class="sh">
+      <h2>面談につながる要因（リードの一覧から）</h2>
+      <p>リードごとの「流入経路」「業種」「対象業務」で、営業面談まで進んだ割合と、登録から面談までの日数を比べます。業種と対象業務には、サイトに載っている導入事例の件数を並べます。5 件未満の行は割合がぶれやすいので「件数少」と出します。</p>
+    </div>
+    <div class="ctrl"><label class="inl">分け方 <select id="seg"><option value="ch">流入経路</option><option value="ind">業種</option><option value="biz">対象業務</option></select></label></div>
+    <div class="panel" id="segout"></div>
+  </section>
+
+  <section id="input" class="pane" role="tabpanel" aria-labelledby="tab-input" hidden>
+    <div class="sh">
+      <h2>数値を入れる</h2>
+      <p>月ごと・流入経路ごとの数は、表に直接入れるか CSV を貼り付けます。GA4 の「セッションのデフォルト チャネル グループ」の英語名（Organic Search・Direct など）は、読み込む時にこの画面の経路名へ置き換えます。リードの一覧を読み込むと「要因」が出て、リードと営業面談の数も数えられます。</p>
+    </div>
+    <div class="panel">
+      <h3>月ごと・流入経路ごとの数</h3>
+      <div class="grid-wrap"><table class="mg" id="mg"></table></div>
+      <div class="ctrl" style="margin-top:13px">
+        <button class="btn pri" type="button" id="add-row">行を足す</button>
+        <button class="btn" type="button" id="dl-rows">この表を CSV で保存</button>
+        <button class="btn" type="button" id="tpl-rows">見本の CSV（見出しだけ）</button>
+      </div>
+    </div>
+    <div class="io">
+      <div class="panel">
+        <h3>月ごと・流入経路ごとの数の CSV を読み込む</h3>
+        <p class="note">見出し：月,流入経路,訪問,関心,行動,リード,営業面談（月は 2026-11 の形）。同じ月と経路の行は上書きします。</p>
+        <textarea id="csv-rows" aria-label="月ごと・流入経路ごとの数の CSV" placeholder="月,流入経路,訪問,関心,行動,リード,営業面談"></textarea>
+        <div class="ctrl"><button class="btn pri" type="button" id="imp-rows">貼り付けた CSV を読む</button><label class="btn">ファイルから<input class="sr" type="file" accept=".csv,text/csv" id="file-rows"></label></div>
+        <p class="msg" id="msg-rows" role="status"></p>
+      </div>
+      <div class="panel">
+        <h3>リードの一覧（CSV）を読み込む</h3>
+        <p class="note">見出し：リードID,登録日,流入経路,業種,対象業務,面談,面談日。面談は 済・未（面談日があれば済とみなす）。読み込むと前の一覧と入れ替えます。</p>
+        <textarea id="csv-leads" aria-label="リードの一覧の CSV" placeholder="リードID,登録日,流入経路,業種,対象業務,面談,面談日"></textarea>
+        <div class="ctrl"><button class="btn pri" type="button" id="imp-leads">貼り付けた CSV を読む</button><label class="btn">ファイルから<input class="sr" type="file" accept=".csv,text/csv" id="file-leads"></label><button class="btn" type="button" id="tpl-leads">見本の CSV（見出しだけ）</button></div>
+        <div class="ctrl" style="margin-top:8px"><button class="btn" type="button" id="leads-to-rows">リードの一覧から リード・営業面談 の数を作る</button></div>
+        <p class="msg" id="msg-leads" role="status"></p>
+      </div>
+    </div>
+    <div class="ctrl"><button class="btn dng" type="button" id="clear">入れた数値を全て消す</button><span class="note">保存先：このブラウザ（localStorage）。送信はしません。</span></div>
+  </section>
+
+  <section id="site" class="pane" role="tabpanel" aria-labelledby="tab-site" hidden>
+    <div class="sh">
+      <h2>サイトの測定（新しいサイト・全ページ・幅 1440px と 375px）</h2>
+      <p id="site-lead">—</p>
+    </div>
+    <div class="tiles" id="site-tiles"></div>
+    <div class="panel">
+      <h3>本文の最初の入口まで、スマホで何画面ぶん下へ送るか（幅 375px・高さ 812px）</h3>
+      <p class="note" style="margin-bottom:13px">入口＝お問い合わせ・資料DL・チュートリアル・料金シミュレーション・セミナー申込へのリンク。縦の線は 1 画面。ヘッダーの入口はスマホではメニューの中に入るので、ここでは本文の入口だけを数えます。</p>
+      <div class="hb" id="scr"></div>
+    </div>
+    <div class="panel">
+      <h3>ページごとの値（見出しを押すと並べ替え）</h3>
+      <div class="grid-wrap"><table class="sitetab" id="sitetab"></table></div>
+    </div>
+  </section>
+
+  <section id="content" class="pane" role="tabpanel" aria-labelledby="tab-content" hidden>
+    <div class="sh">
+      <h2>面談で使える中身の在庫</h2>
+      <p>見込み客と同じ業種・業務の事例があるかは、リードから営業面談へ進む打率に効く値です。下の表は、導入事例の絞り込みに使っている分類（業種×対象業務）の件数です。</p>
+    </div>
+    <div class="panel"><h3 id="mx-h">導入事例</h3><div class="grid-wrap"><table class="mx" id="mx"></table></div></div>
+    <div class="io">
+      <div class="panel"><h3>解決した課題ごとの事例の数</h3><div class="hb" id="issue"></div></div>
+      <div class="panel"><h3 id="docs-h">資料</h3><ol class="docs" id="docs"></ol><p class="note" id="sem"></p></div>
+    </div>
+  </section>
+
+  <section id="gaps" class="pane" role="tabpanel" aria-labelledby="tab-gaps" hidden>
+    <div class="sh">
+      <h2>計測の穴と直し方（効く順）</h2>
+      <p>今のままでは測れない所です。直すと、5 段のうち右の札の段が、流入経路ごとに測れるようになります。</p>
+    </div>
+    <div class="gaps" id="gaplist"></div>
+    <div class="panel">
+      <h3>流入経路の付け方（UTM。リンクや QR コードの URL の末尾に付ける）</h3>
+      <div class="grid-wrap"><table id="utm"></table></div>
+    </div>
+    <div class="panel">
+      <h3>新しいサイトに入れるイベントの設計（GA4・Google タグマネージャー）</h3>
+      <div class="grid-wrap"><table id="events"></table></div>
+    </div>
+  </section>
+
+  <section id="method" class="pane" role="tabpanel" aria-labelledby="tab-method" hidden>
+    <div class="sh">
+      <h2>目的と測り方</h2>
+      <p>JIS Z 8103 の「計測」に合わせて、目的 → 測り方 → 測定 → 打ち手 の順に組んでいます。今ここで測れる物（新しいサイトの全ページ・旧サイトの計測タグ・導入事例と資料の在庫）は測定済みで、流入経路ごとの訪問とリード・営業面談の数は「数値を入れる」から入れます。入れた数値はこのブラウザの中にだけ残り、どこへも送りません。</p>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="k">1 目的</span><b>流入経路から営業面談までの打率を上げる</b><p>打率＝次の段へ進んだ数 ÷ 前の段の数。いちばん大事な打率は「営業面談 ÷ 訪問」を流入経路ごとに。</p></div>
+      <div class="step"><span class="k">2 測り方</span><b>9 つの流入経路 × 5 段</b><p>流入（訪問）・関心・行動・リード・営業面談。経路は GA4 のチャネルと UTM で分け、リードと面談は CRM の流入経路の欄で分けます。</p></div>
+      <div class="step"><span class="k">3 測定</span><b id="st-measured">—</b><p id="st-measured-f">—</p></div>
+      <div class="step"><span class="k">4 打ち手</span><b>打率の低い経路と段に効く所を直す</b><p>目標を入れると、届いていない段と、その段に効くサイトの値を並べます。</p></div>
+    </div>
+    <div class="panel"><h3>流入経路の定義（GA4 のチャネルとの対応）</h3><div class="grid-wrap"><table id="chdef"></table></div></div>
+    <div class="sh"><h2>データ元</h2></div>
+    <div class="panel"><div class="grid-wrap"><table id="srcs"></table></div></div>
+  </section>
+</main>
+<footer id="foot">—</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+const BI = {"generatedAt":"2026-12-16T11:50:46+09:00","new":{"measuredAt":"2026-12-16T02:25:22.755Z","browser":"Chromium（Chrome for Testing 1234）","origin":"https://dbsheet-hero-20261117.newcom07-4517.chatgpt.site","pages":42,"rows":[{"file":"download.html","name":"資料ダウンロード","group":"download","depth":1,"inbound":41,"conv":{"contact":2,"download":5,"tutorial":2,"simulation":0,"seminar":0},"convBody":2,"fvPc":1,"fvSp":1,"fvAnyPc":4,"fvAnySp":1,"firstScrPc":0.88,"firstScrSp":0.95,"heightSp":2877,"chars":969,"msConvPc":360,"msConvSp":412,"lcpPc":232,"lcpSp":196,"clsSp":0.017,"kb":492,"reqs":41,"imgs":14,"imgNoAlt":0,"titleZen":15,"descZen":32,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"environment.html","name":"動作環境","group":"environment","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":3929,"chars":2717,"msConvPc":95,"msConvSp":null,"lcpPc":116,"lcpSp":116,"clsSp":0.021,"kb":836,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":10.5,"descZen":26.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"for-users.html","name":"dbSheetをご契約中のお客様へ","group":"for-users","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":1},"convBody":1,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":2.34,"firstScrSp":3.41,"heightSp":3249,"chars":1663,"msConvPc":92,"msConvSp":null,"lcpPc":128,"lcpSp":136,"clsSp":0.023,"kb":794,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":18.5,"descZen":36.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"index.html","name":"dbSheet EX11","group":"index","depth":0,"inbound":41,"conv":{"contact":2,"download":2,"tutorial":4,"simulation":0,"seminar":0},"convBody":2,"fvPc":1,"fvSp":1,"fvAnyPc":4,"fvAnySp":1,"firstScrPc":0.65,"firstScrSp":0.81,"heightSp":3193,"chars":682,"msConvPc":7927,"msConvSp":8294,"lcpPc":8728,"lcpSp":8748,"clsSp":0,"kb":348,"reqs":39,"imgs":10,"imgNoAlt":0,"titleZen":19.5,"descZen":41,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"price-development-support.html","name":"dbSheet EX 開発支援の価格","group":"price-development-support","depth":2,"inbound":1,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":1483,"chars":745,"msConvPc":88,"msConvSp":null,"lcpPc":112,"lcpSp":116,"clsSp":0.001,"kb":790,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":19,"descZen":26,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Service"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"price-package.html","name":"dbSheet EX11 パッケージ版価格","group":"price-package","depth":2,"inbound":1,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":4574,"chars":2349,"msConvPc":97,"msConvSp":null,"lcpPc":100,"lcpSp":148,"clsSp":0,"kb":803,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":21,"descZen":26,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Service"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"price-simulation.html","name":"料金シミュレーション","group":"price-simulation","depth":2,"inbound":1,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":1,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":4,"fvAnySp":1,"firstScrPc":null,"firstScrSp":null,"heightSp":4481,"chars":1879,"msConvPc":121,"msConvSp":93,"lcpPc":128,"lcpSp":128,"clsSp":0,"kb":880,"reqs":19,"imgs":11,"imgNoAlt":0,"titleZen":16.5,"descZen":12,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"price-subscription.html","name":"dbSheet EX11 サブスクリプション版価格","group":"price-subscription","depth":2,"inbound":1,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":4074,"chars":1897,"msConvPc":91,"msConvSp":null,"lcpPc":120,"lcpSp":124,"clsSp":0.012,"kb":802,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":25,"descZen":26,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Service"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"price.html","name":"dbSheet EX の料金体系","group":"price","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":1,"seminar":0},"convBody":1,"fvPc":1,"fvSp":1,"fvAnyPc":4,"fvAnySp":1,"firstScrPc":0.37,"firstScrSp":0.42,"heightSp":1602,"chars":496,"msConvPc":99,"msConvSp":88,"lcpPc":140,"lcpSp":124,"clsSp":0.035,"kb":789,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":17,"descZen":12,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"seminar_info.html","name":"WEBセミナー案内","group":"seminar_info","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":2054,"chars":663,"msConvPc":86,"msConvSp":null,"lcpPc":108,"lcpSp":92,"clsSp":0,"kb":933,"reqs":13,"imgs":6,"imgNoAlt":0,"titleZen":14,"descZen":12,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-arakawa-shakyo.html","name":"事例：社会福祉法人 荒川区社会福祉協議会","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":13.74,"firstScrSp":19.54,"heightSp":16461,"chars":5825,"msConvPc":100,"msConvSp":null,"lcpPc":120,"lcpSp":120,"clsSp":0,"kb":852,"reqs":12,"imgs":21,"imgNoAlt":0,"titleZen":99,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-civil-engineering.html","name":"事例：土木工事業","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":6.95,"firstScrSp":8.46,"heightSp":7463,"chars":2856,"msConvPc":90,"msConvSp":null,"lcpPc":128,"lcpSp":112,"clsSp":0,"kb":876,"reqs":12,"imgs":10,"imgNoAlt":0,"titleZen":68.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-denso-ten.html","name":"事例：株式会社 デンソーテン","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":11.38,"firstScrSp":13.94,"heightSp":11917,"chars":4491,"msConvPc":100,"msConvSp":null,"lcpPc":128,"lcpSp":104,"clsSp":0,"kb":845,"reqs":13,"imgs":14,"imgNoAlt":0,"titleZen":84.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-electric-wholesale.html","name":"事例：産業用電気機器 卸売業","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.0,"firstScrSp":11.97,"heightSp":10316,"chars":4492,"msConvPc":103,"msConvSp":null,"lcpPc":152,"lcpSp":116,"clsSp":0,"kb":863,"reqs":13,"imgs":10,"imgNoAlt":0,"titleZen":81.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-erecta.html","name":"事例：エレクター株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.95,"firstScrSp":12.31,"heightSp":10593,"chars":4141,"msConvPc":105,"msConvSp":null,"lcpPc":124,"lcpSp":108,"clsSp":0,"kb":840,"reqs":12,"imgs":12,"imgNoAlt":0,"titleZen":87.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-feelersystemz.html","name":"事例：フィラーシステムズ株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":12.94,"firstScrSp":17.65,"heightSp":14927,"chars":6331,"msConvPc":96,"msConvSp":null,"lcpPc":132,"lcpSp":152,"clsSp":0,"kb":829,"reqs":12,"imgs":10,"imgNoAlt":0,"titleZen":63.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-fujifilm-fbsc.html","name":"事例：富士フイルムサービスクリエイティブ株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":4.91,"firstScrSp":6.7,"heightSp":6035,"chars":2035,"msConvPc":87,"msConvSp":null,"lcpPc":124,"lcpSp":108,"clsSp":0,"kb":823,"reqs":13,"imgs":8,"imgNoAlt":0,"titleZen":103,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-gekkeikan-usa.html","name":"事例：Gekkeikan Sake(USA),Inc.(米国月桂冠)","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":7.59,"firstScrSp":10.99,"heightSp":9520,"chars":3674,"msConvPc":95,"msConvSp":null,"lcpPc":120,"lcpSp":124,"clsSp":0.033,"kb":829,"reqs":12,"imgs":15,"imgNoAlt":0,"titleZen":75.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-hitachi-higtech.html","name":"事例：株式会社 日立ハイテク","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":8.78,"firstScrSp":11.69,"heightSp":10092,"chars":3984,"msConvPc":100,"msConvSp":null,"lcpPc":120,"lcpSp":124,"clsSp":0,"kb":831,"reqs":11,"imgs":9,"imgNoAlt":0,"titleZen":105,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-japanpost-ae.html","name":"事例：日本郵政建築株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":12.02,"firstScrSp":16.77,"heightSp":14213,"chars":5675,"msConvPc":97,"msConvSp":null,"lcpPc":124,"lcpSp":116,"clsSp":0.022,"kb":838,"reqs":13,"imgs":17,"imgNoAlt":0,"titleZen":88.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-kibun.html","name":"事例：株式会社紀文食品","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.96,"firstScrSp":15.47,"heightSp":13159,"chars":4408,"msConvPc":99,"msConvSp":null,"lcpPc":148,"lcpSp":132,"clsSp":0,"kb":880,"reqs":13,"imgs":21,"imgNoAlt":0,"titleZen":77,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-konoike.html","name":"事例：株式会社 鴻池組","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":13.08,"firstScrSp":18.67,"heightSp":15758,"chars":5855,"msConvPc":95,"msConvSp":null,"lcpPc":120,"lcpSp":124,"clsSp":0,"kb":847,"reqs":12,"imgs":17,"imgNoAlt":0,"titleZen":68.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-kure-shinkin.html","name":"事例：呉信用金庫","group":"uservoice-article","depth":2,"inbound":2,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.04,"firstScrSp":14.05,"heightSp":12002,"chars":3988,"msConvPc":99,"msConvSp":null,"lcpPc":120,"lcpSp":120,"clsSp":0,"kb":823,"reqs":13,"imgs":22,"imgNoAlt":0,"titleZen":77.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-kure-shinkin2.html","name":"事例：呉信用金庫 - 導入事例 第2弾","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":8.71,"firstScrSp":11.08,"heightSp":9593,"chars":4175,"msConvPc":99,"msConvSp":null,"lcpPc":112,"lcpSp":136,"clsSp":0,"kb":818,"reqs":12,"imgs":9,"imgNoAlt":0,"titleZen":85.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-kurodaseisakusyo.html","name":"事例：株式会社 黒田製作所","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":16.45,"firstScrSp":23.9,"heightSp":20003,"chars":6111,"msConvPc":109,"msConvSp":null,"lcpPc":136,"lcpSp":124,"clsSp":0,"kb":860,"reqs":13,"imgs":26,"imgNoAlt":0,"titleZen":89,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-lgsumiriko.html","name":"事例：株式会社住理工ロジテック","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":12.45,"firstScrSp":18.36,"heightSp":15501,"chars":4593,"msConvPc":91,"msConvSp":null,"lcpPc":124,"lcpSp":124,"clsSp":0,"kb":939,"reqs":12,"imgs":26,"imgNoAlt":0,"titleZen":89.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-line-planning.html","name":"事例：ライン企画工業株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.55,"firstScrSp":11.08,"heightSp":9595,"chars":3583,"msConvPc":90,"msConvSp":null,"lcpPc":116,"lcpSp":112,"clsSp":0,"kb":837,"reqs":12,"imgs":10,"imgNoAlt":0,"titleZen":87.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-nagatanien.html","name":"事例：株式会社永谷園","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.64,"firstScrSp":14.71,"heightSp":12542,"chars":4079,"msConvPc":98,"msConvSp":null,"lcpPc":132,"lcpSp":144,"clsSp":0,"kb":931,"reqs":15,"imgs":23,"imgNoAlt":0,"titleZen":17.5,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-narasakisangyo.html","name":"事例：ナラサキ産業株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.85,"firstScrSp":14.85,"heightSp":12656,"chars":3823,"msConvPc":99,"msConvSp":null,"lcpPc":128,"lcpSp":120,"clsSp":0,"kb":821,"reqs":12,"imgs":21,"imgNoAlt":0,"titleZen":108.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-nec-nexsolutions.html","name":"事例：NECネクサソリューションズ株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":7.96,"firstScrSp":10.31,"heightSp":8972,"chars":3159,"msConvPc":90,"msConvSp":null,"lcpPc":116,"lcpSp":128,"clsSp":0.126,"kb":823,"reqs":13,"imgs":13,"imgNoAlt":0,"titleZen":115.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-nidak.html","name":"事例：ニダック株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":11.06,"firstScrSp":13.46,"heightSp":11529,"chars":4943,"msConvPc":98,"msConvSp":null,"lcpPc":124,"lcpSp":116,"clsSp":0.023,"kb":822,"reqs":12,"imgs":11,"imgNoAlt":0,"titleZen":82,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-nsl-hirohata.html","name":"事例：日鉄物流広畑 株式会社(現：日鉄物流株式会社 瀬戸内支店 様)","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":13.14,"firstScrSp":18.56,"heightSp":15669,"chars":5654,"msConvPc":101,"msConvSp":null,"lcpPc":132,"lcpSp":116,"clsSp":0,"kb":816,"reqs":11,"imgs":17,"imgNoAlt":0,"titleZen":92,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-ochiai.html","name":"事例：株式会社 オチアイ","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.6,"firstScrSp":15.25,"heightSp":12981,"chars":5423,"msConvPc":98,"msConvSp":null,"lcpPc":120,"lcpSp":128,"clsSp":0,"kb":849,"reqs":13,"imgs":16,"imgNoAlt":0,"titleZen":107.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-odakyu-bs.html","name":"事例：株式会社 小田急ビルサービス","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.55,"firstScrSp":13.38,"heightSp":11464,"chars":4804,"msConvPc":98,"msConvSp":null,"lcpPc":132,"lcpSp":124,"clsSp":0,"kb":855,"reqs":11,"imgs":10,"imgNoAlt":0,"titleZen":54.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-ozekisake-usa.html","name":"事例：OZEKI SAKE(U.S.A.)INC.(米国大関)","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.1,"firstScrSp":10.21,"heightSp":8886,"chars":3399,"msConvPc":90,"msConvSp":null,"lcpPc":132,"lcpSp":112,"clsSp":0,"kb":1156,"reqs":13,"imgs":12,"imgNoAlt":0,"titleZen":72.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-sharp.html","name":"事例：シャープ株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":10.68,"firstScrSp":14.02,"heightSp":11981,"chars":4519,"msConvPc":100,"msConvSp":null,"lcpPc":136,"lcpSp":124,"clsSp":0,"kb":960,"reqs":12,"imgs":18,"imgNoAlt":0,"titleZen":90,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-sinanen.html","name":"事例：シナネン株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.97,"firstScrSp":11.52,"heightSp":9949,"chars":3372,"msConvPc":98,"msConvSp":null,"lcpPc":136,"lcpSp":128,"clsSp":0,"kb":921,"reqs":12,"imgs":12,"imgNoAlt":0,"titleZen":62,"descZen":7.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-solize-products.html","name":"事例：SOLIZE Products株式会社様(現：SOLIZE株式会社様)","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.52,"firstScrSp":14.27,"heightSp":12189,"chars":4929,"msConvPc":90,"msConvSp":null,"lcpPc":124,"lcpSp":108,"clsSp":0,"kb":813,"reqs":11,"imgs":13,"imgNoAlt":0,"titleZen":85.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-solize-products2.html","name":"事例：SOLIZE Products株式会社(現：SOLIZE株式会社様) - 導入事例第二弾","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":13.65,"firstScrSp":16.91,"heightSp":14325,"chars":6612,"msConvPc":102,"msConvSp":null,"lcpPc":136,"lcpSp":144,"clsSp":0,"kb":834,"reqs":12,"imgs":12,"imgNoAlt":0,"titleZen":77.5,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice-yamaichi.html","name":"事例：山一電機 株式会社","group":"uservoice-article","depth":2,"inbound":1,"conv":{"contact":2,"download":2,"tutorial":1,"simulation":0,"seminar":0},"convBody":2,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":9.33,"firstScrSp":11.51,"heightSp":9942,"chars":3962,"msConvPc":91,"msConvSp":null,"lcpPc":124,"lcpSp":116,"clsSp":0.017,"kb":833,"reqs":11,"imgs":8,"imgNoAlt":0,"titleZen":69,"descZen":10.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList","Article"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"uservoice.html","name":"導入事例一覧","group":"uservoice","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":2743,"chars":453,"msConvPc":110,"msConvSp":null,"lcpPc":136,"lcpSp":124,"clsSp":0,"kb":1039,"reqs":38,"imgs":33,"imgNoAlt":0,"titleZen":11,"descZen":19.5,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","CollectionPage","BreadcrumbList","ItemList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false},{"file":"version_info.html","name":"バージョン情報","group":"version_info","depth":1,"inbound":41,"conv":{"contact":1,"download":1,"tutorial":1,"simulation":0,"seminar":0},"convBody":0,"fvPc":0,"fvSp":0,"fvAnyPc":3,"fvAnySp":0,"firstScrPc":null,"firstScrSp":null,"heightSp":3885,"chars":1824,"msConvPc":89,"msConvSp":null,"lcpPc":108,"lcpSp":124,"clsSp":0,"kb":792,"reqs":10,"imgs":3,"imgNoAlt":0,"titleZen":13.5,"descZen":12,"h1":1,"headSkip":0,"ld":["Organization","SoftwareApplication","WebSite","WebPage","BreadcrumbList"],"noindex":true,"tags":false,"errors":0,"failed":0,"overflowSp":false}],"sum":{"convLinks":{"contact":74,"download":77,"tutorial":46,"simulation":2,"seminar":1},"pagesWithBodyConv":34,"noBodyConv":["動作環境","dbSheet EX 開発支援の価格","dbSheet EX11 パッケージ版価格","料金シミュレーション","dbSheet EX11 サブスクリプション版価格","WEBセミナー案内","導入事例一覧","バージョン情報"],"fvBodyPc":3,"fvBodySp":3,"fvAnyPc":42,"fvAnySp":4,"firstScrSpMed":13.42,"firstScrPcMed":9.91,"lcpPcMed":124.0,"lcpSpMed":124.0,"lcpSpMax":8748,"lcpSpMaxName":"dbSheet EX11","lcpSpMed2":124,"kbMed":835.0,"kbMax":1156,"tags":0,"titleOk":13,"descOk":0,"h1Ok":42,"headOk":42,"ldOk":42,"noindex":42,"imgNoAlt":0,"imgs":538,"errors":0,"failed":0,"overflowSp":0,"depthMax":2,"unreached":0,"topMsPc":7927,"topMsSp":8294,"noFvSp":["動作環境","dbSheetをご契約中のお客様へ","dbSheet EX 開発支援の価格","dbSheet EX11 パッケージ版価格","dbSheet EX11 サブスクリプション版価格","WEBセミナー案内","事例：社会福祉法人 荒川区社会福祉協議会","事例：土木工事業","事例：株式会社 デンソーテン","事例：産業用電気機器 卸売業","事例：エレクター株式会社","事例：フィラーシステムズ株式会社","事例：富士フイルムサービスクリエイティブ株式会社","事例：Gekkeikan Sake(USA),Inc.(米国月桂冠)","事例：株式会社 日立ハイテク","事例：日本郵政建築株式会社","事例：株式会社紀文食品","事例：株式会社 鴻池組","事例：呉信用金庫","事例：呉信用金庫 - 導入事例 第2弾","事例：株式会社 黒田製作所","事例：株式会社住理工ロジテック","事例：ライン企画工業株式会社","事例：株式会社永谷園","事例：ナラサキ産業株式会社","事例：NECネクサソリューションズ株式会社","事例：ニダック株式会社","事例：日鉄物流広畑 株式会社(現：日鉄物流株式会社 瀬戸内支店 様)","事例：株式会社 オチアイ","事例：株式会社 小田急ビルサービス","事例：OZEKI SAKE(U.S.A.)INC.(米国大関)","事例：シャープ株式会社","事例：シナネン株式会社","事例：SOLIZE Products株式会社様(現：SOLIZE株式会社様)","事例：SOLIZE Products株式会社(現：SOLIZE株式会社様) - 導入事例第二弾","事例：山一電機 株式会社","導入事例一覧","バージョン情報"],"descTop":[["dbSheetClient導入事例",23],["dbSheet導入事例",7]]},"contactDest":{"https://www.dbsheet.newcom07.jp/contact":44,"https://www.newcom07.jp/dbsheet/contact/":30},"seminar":{"deadlines":["2026-11-26T09:00:00+09:00"],"open":0},"download":{"directMode":true,"formVisible":false}},"old":{"readAt":"2026-11-19","pages":47,"pages404":1,"gtm":47,"gtmIds":["GTM-T7S7HMT","GTM-WQTTD2J9"],"ads":45,"adsIds":["AW-634376541"],"ga4":0,"salesiq":35,"forms":4,"formPages":["https://www.newcom07.jp/dbsheet/for-users/apply_e-learning/","https://www.newcom07.jp/dbsheet/for-users/apply_faq-account/","https://www.newcom07.jp/dbsheet/for-users/contact_about-version-up/","https://www.newcom07.jp/dbsheet/for-users/reissue_e-learning/"]},"content":{"cases":30,"ind":["製造業","建設業","金融","エネルギー","物流","卸売・商社","サービス","公共・福祉"],"biz":["生産管理","品質・検査管理","受発注・在庫管理","販売・営業支援","予算・損益管理","請求・経理","人事・勤怠","工事・施設管理","物流管理","技能伝承","複数業務の全社展開"],"issue":["Excel業務のシステム化","Access資産の移行","基幹・ERP連携","紙からの脱却","内製化","トレーサビリティ","監査・内部統制"],"matrix":{"製造業":{"生産管理":7,"品質・検査管理":3,"受発注・在庫管理":2,"販売・営業支援":1,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":1},"建設業":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":1,"販売・営業支援":0,"予算・損益管理":1,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":1,"物流管理":0,"技能伝承":0,"複数業務の全社展開":1},"金融":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":0,"販売・営業支援":0,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":2},"エネルギー":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":1,"販売・営業支援":0,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":0},"物流":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":0,"販売・営業支援":0,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":0,"物流管理":1,"技能伝承":1,"複数業務の全社展開":0},"卸売・商社":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":0,"販売・営業支援":1,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":0,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":1},"サービス":{"生産管理":0,"品質・検査管理":1,"受発注・在庫管理":0,"販売・営業支援":0,"予算・損益管理":2,"請求・経理":1,"人事・勤怠":0,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":0},"公共・福祉":{"生産管理":0,"品質・検査管理":0,"受発注・在庫管理":0,"販売・営業支援":0,"予算・損益管理":0,"請求・経理":0,"人事・勤怠":1,"工事・施設管理":0,"物流管理":0,"技能伝承":0,"複数業務の全社展開":0}},"indN":{"製造業":14,"建設業":4,"金融":2,"エネルギー":1,"物流":2,"卸売・商社":2,"サービス":4,"公共・福祉":1},"bizN":{"生産管理":7,"品質・検査管理":4,"受発注・在庫管理":4,"販売・営業支援":2,"予算・損益管理":3,"請求・経理":1,"人事・勤怠":1,"工事・施設管理":1,"物流管理":1,"技能伝承":1,"複数業務の全社展開":5},"issueN":{"Excel業務のシステム化":6,"Access資産の移行":3,"基幹・ERP連携":8,"紙からの脱却":1,"内製化":4,"トレーサビリティ":2,"監査・内部統制":2},"docs":[{"id":"dbSheet_catalog","name":"製品カタログ","format":"PDF","local":true},{"id":"dbSC_uservoice","name":"ユーザー導入事例(総合)","format":"PDF","local":false},{"id":"dbSC_excel-dx","name":"ExcelでDX推進","format":"PDF","local":true},{"id":"dbSheet_mcp_gw","name":"Excel業務をシステム化し、AIから安心して活用する","format":"PDF","local":true},{"id":"dbSheet_cst","name":"建設業のExcel業務をDB化・一元管理","format":"PDF","local":true},{"id":"dbSheet_sol_AI","name":"dbSheet製品ソリューション：AI社員が仕事を動かす／ERPのクリーンコアに貢献","format":"PDF","local":true},{"id":"dbSheet_AI_emp","name":"AI社員が仕事を動かす／ERPのクリーンコアに貢献","format":"PDF","local":true},{"id":"dbsheet-mes","name":"dbSheet×MES 生産実行システム","format":"PDF","local":true},{"id":"dbsheet-sfa","name":"dbSheet for SFA","format":"PDF","local":true},{"id":"dbSheet_Role_Overview","name":"ExcelをAI(愛)して20年","format":"PDF","local":true},{"id":"dbSheet_Excel_Shisanka","name":"Excelが育てた現場知見を、経営資産に","format":"PDF","local":true},{"id":"dbSC_solution","name":"DX推進支援サービス","format":"PDF","local":true},{"id":"dbSC_access","name":"Access対応：開発の流れと提供API","format":"PDF","local":true},{"id":"dbSheet_CData","name":"dbSheetとCData関連資料","format":"ZIP","local":true}]}};
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const N = (x) => (x == null || isNaN(x) ? '—' : Number(x).toLocaleString('ja-JP'));
+const P = (x) => (x == null || !isFinite(x) ? '—' : (x * 100 < 1 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + '%');
+const SEC = (ms) => (ms == null ? '—' : (ms / 1000).toFixed(1));
+
+/* ── 段と打率 ── */
+const STAGES = [
+  { k: 'visit', n: '流入（訪問）', m: 'サイトに来たセッション数（流入経路ごと）', src: 'GA4 の「セッションのデフォルト チャネル グループ」', st: 'gap' },
+  { k: 'interest', n: '関心', m: '導入事例・価格・動作環境を見たセッション', src: 'GA4 の page_view', st: 'gap' },
+  { k: 'action', n: '行動', m: '資料DL・チュートリアル・料金シミュレーション・チャットのどれかをしたセッション', src: 'GA4 のイベント・Zoho SalesIQ', st: 'gap' },
+  { k: 'lead', n: 'リード', m: '連絡先を得た件数（お問い合わせ・資料請求・セミナー申込）', src: 'フォームの受付・CRM のリード（流入経路の欄）', st: 'gap' },
+  { k: 'meet', n: '営業面談', m: '営業が面談した件数', src: 'CRM の面談の記録', st: 'wait' },
+];
+const STAGE_BY_NAME = { '流入': 'visit', '訪問': 'visit', '流入（訪問）': 'visit', 'セッション': 'visit', 'sessions': 'visit', '関心': 'interest', '行動': 'action', 'リード': 'lead', '営業面談': 'meet', '面談': 'meet', '商談': 'meet' };
+const RATES = [
+  { id: 'main', n: '面談までの打率', f: '営業面談 ÷ 訪問', a: 'meet', b: 'visit' },
+  { id: 'site', n: 'サイトの打率', f: 'リード ÷ 訪問', a: 'lead', b: 'visit' },
+  { id: 'meet', n: '面談化率', f: '営業面談 ÷ リード', a: 'meet', b: 'lead' },
+  { id: 'act', n: '行動の打率', f: '行動 ÷ 訪問', a: 'action', b: 'visit' },
+];
+/* ── 流入経路（ユーザーの 4 つ＋調べて見つかった候補） ── */
+const CHANNELS = [
+  { n: 'サイト検索', d: 'Google などの検索結果から', ga: 'Organic Search', note: () => `Google・Yahoo! などで言葉を検索し、検索結果のリンクから来た訪問。広告のクリックは入りません。名前を知らない新しい人が多く、検索対策の効き目が出る所です。テスト公開は ${BI.new.sum.noindex}/${BI.new.pages} ページとも検索に出さない設定なので、本番に出るまで 0 です。` },
+  { n: 'AI 検索', d: 'ChatGPT などの回答のリンクから', ga: 'カスタム チャネル グループ（参照元の正規表現）', note: () => 'ChatGPT・Perplexity・Gemini・Copilot・Claude などが回答の中に出したリンクから来た訪問。GA4 の標準では「他サイトから」に入るので、参照元で分ける決まりを作ります。Google の AI による概要・AI モードからのクリックは「サイト検索」と区別できません。スマホの AI アプリからは元が渡らず「直接」に入る物もあります。' },
+  { n: '直接', d: 'URL 入力・ブックマーク・元が不明', ga: 'Direct', note: () => 'URL の直接入力・ブックマーク、または来た元が分からない訪問。社名や URL をもう知っている人（既存の顧客・営業から聞いた人）が多い所です。UTM の無いメールや PDF・Excel・LINE のリンク、QR コードからの訪問もここに混ざります。' },
+  { n: 'Google 広告', d: '検索・ディスプレイ・P-MAX の広告', ga: 'Paid Search・Display・Cross-network', note: () => `Google 広告の検索・ディスプレイ・P-MAX のクリック。旧サイトには広告タグ（${BI.old.adsIds.join('・')}）が ${BI.old.ads}/${BI.old.pages} ページ。新しいサイトには ${BI.new.sum.tags}/${BI.new.pages}。` },
+  { n: 'YouTube', d: '動画の説明欄・YouTube 広告', ga: 'Organic Video・Paid Video', note: () => '動画の説明欄・概要欄のリンクと YouTube 広告。説明欄のリンクに UTM を付けると、ここに分かれます。' },
+  { n: 'ダイレクトメール', d: 'メール・紙の DM の QR コード', ga: 'Email（UTM の medium=email・print）', note: () => 'メールの DM と紙の DM（QR コード）。UTM を付けないと「直接」に混ざります。' },
+  { n: '他サイトから', d: '会社サイト・製品サイト・FAQ など', ga: 'Referral', note: () => '会社サイト（www.newcom07.jp）・製品サイト（www.dbsheet.newcom07.jp）・FAQ（onlinehelp.newcom07.jp）など、ほかのサイトのリンクから。AI 検索の参照元はここから外して「AI 検索」に数えます。' },
+  { n: 'Webセミナー・展示会', d: '申込・パンフの QR コード', ga: 'UTM の medium=seminar・expo', note: () => `Webセミナーの申込・オンデマンドと、展示会のパンフ（資料一覧の産業DX展など）の QR コードから。今のセミナーの受付中は ${BI.new.seminar.open} 件。` },
+  { n: 'その他', d: '紹介・電話・SNS・分けられない物', ga: 'Organic Social・Unassigned など', note: () => '紹介・電話・SNS・分けられない物。上の 8 つの名前に当てはまらない経路名も、ここに数えます。' },
+];
+const CH_NAMES = CHANNELS.map((c) => c.n);
+const CH_ALIAS = {
+  'ai 検索': 'AI 検索', 'ai検索': 'AI 検索', 'ai': 'AI 検索', 'ai search': 'AI 検索', 'ai assistants': 'AI 検索', 'ai referral': 'AI 検索', 'chatgpt': 'AI 検索', 'chatgpt.com': 'AI 検索', 'chat.openai.com': 'AI 検索', 'perplexity': 'AI 検索', 'perplexity.ai': 'AI 検索', 'www.perplexity.ai': 'AI 検索', 'gemini': 'AI 検索', 'gemini.google.com': 'AI 検索', 'copilot': 'AI 検索', 'copilot.microsoft.com': 'AI 検索', 'claude': 'AI 検索', 'claude.ai': 'AI 検索',
+  'organic search': 'サイト検索', 'サイト検索（直接）': 'サイト検索', '自然検索': 'サイト検索', '検索': 'サイト検索',
+  'direct': '直接', '(direct)': '直接',
+  'paid search': 'Google 広告', 'display': 'Google 広告', 'cross-network': 'Google 広告', 'paid other': 'Google 広告', 'google広告': 'Google 広告', 'google 広告': 'Google 広告', '検索広告': 'Google 広告',
+  'organic video': 'YouTube', 'paid video': 'YouTube', 'youtube': 'YouTube',
+  'email': 'ダイレクトメール', 'dm': 'ダイレクトメール', 'メール': 'ダイレクトメール', 'print': 'ダイレクトメール',
+  'referral': '他サイトから', 'affiliates': '他サイトから',
+  'seminar': 'Webセミナー・展示会', 'expo': 'Webセミナー・展示会', 'webセミナー': 'Webセミナー・展示会', '展示会': 'Webセミナー・展示会', 'セミナー': 'Webセミナー・展示会',
+  'organic social': 'その他', 'paid social': 'その他', 'unassigned': 'その他', '(other)': 'その他', 'organic shopping': 'その他', 'paid shopping': 'その他', 'sms': 'その他', 'audio': 'その他', 'mobile push notifications': 'その他',
+};
+const chName = (x) => { const k = String(x || '').trim(); if (!k) return '（未記入）'; return CH_ALIAS[k.toLowerCase().replace(/\s+/g, ' ')] || CH_ALIAS[k.toLowerCase()] || k; };
+const STLABEL = { ok: ['✓', '測定済み'], wait: ['○', 'データ待ち'], gap: ['!', '計測の穴'], have: ['●', '数値あり'] };
+const badge = (k, txt) => `<span class="st ${k}"><i aria-hidden="true">${STLABEL[k][0]}</i>${esc(txt || STLABEL[k][1])}</span>`;
+
+/* ── 入れた数値（このブラウザの中だけ） ── */
+const KEY = 'dbsheet-inflow-meeting-bi/v1';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+S.rows = Array.isArray(S.rows) ? S.rows : [];
+S.targets = S.targets || {};
+S.leads = Array.isArray(S.leads) ? S.leads : [];
+let period = 'all', chSel = 'all';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} render(); };
+const chOrder = (c) => { const i = CH_NAMES.indexOf(c); return i < 0 ? 99 : i; };
+const sortRows = () => S.rows.sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : chOrder(a.ch) - chOrder(b.ch) || String(a.ch).localeCompare(b.ch)));
+const months = () => [...new Set(S.rows.map((r) => r.m).filter(Boolean))].sort();
+
+/* ── CSV ── */
+function parseCSV(text) {
+  text = String(text || '').replace(/^﻿/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some((x) => x !== ''));
+}
+const toNum = (s) => { if (s == null || s === '') return null; const v = Number(String(s).replace(/[,，円\s]/g, '')); return isFinite(v) ? v : null; };
+const toMonth = (s) => { const m = String(s || '').match(/(\d{4})[-\/年.](\d{1,2})/) || String(s || '').match(/^(\d{4})(\d{2})$/); return m ? m[1] + '-' + m[2].padStart(2, '0') : null; };
+function saveFile(name, text) {
+  const blob = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 610);
+}
+const csvLine = (xs) => xs.map((x) => { x = x == null ? '' : String(x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(',');
+const ROW_HEAD = ['月', '流入経路', '訪問', '関心', '行動', 'リード', '営業面談'];
+const LEAD_HEAD = ['リードID', '登録日', '流入経路', '業種', '対象業務', '面談', '面談日'];
+const upsert = (m, ch) => { let o = S.rows.find((x) => x.m === m && x.ch === ch); if (!o) { o = { m, ch }; S.rows.push(o); } return o; };
+
+function importRows(text) {
+  const rows = parseCSV(text); if (rows.length < 2) return '見出しと 1 行以上の数が要ります。';
+  const head = rows[0].map((h) => h.replace(/\s/g, ''));
+  const mi = head.findIndex((h) => /^(月|年月|month)/i.test(h));
+  const ci = head.findIndex((h) => /流入経路|経路|チャネル|channel/i.test(h));
+  if (mi < 0) return '「月」の列が見つかりません。';
+  if (ci < 0) return '「流入経路」の列が見つかりません。';
+  const map = head.map((h) => STAGE_BY_NAME[h] || STAGE_BY_NAME[h.toLowerCase()] || null);
+  if (!map.some(Boolean)) return '段の名前（訪問・関心・行動・リード・営業面談）の列が見つかりません。';
+  let n = 0, bad = 0;
+  for (const r of rows.slice(1)) {
+    const m = toMonth(r[mi]); if (!m) { bad++; continue; }
+    const o = upsert(m, chName(r[ci]));
+    map.forEach((k, i) => { if (k && r[i] !== undefined && r[i] !== '') o[k] = (o.__imp === n + 1 ? (o[k] || 0) : 0) + toNum(r[i]); });
+    o.__imp = n + 1; n++;
+  }
+  S.rows.forEach((o) => delete o.__imp);
+  sortRows(); save();
+  return `${n} 行を読み込みました（${months().length} か月・経路 ${new Set(S.rows.map((r) => r.ch)).size}）。` + (bad ? `月の形が読めない行 ${bad} 行は飛ばしました。` : '');
+}
+const MET_YES = /^(済|あり|有|した|○|◯|1|yes|true|y)$/i;
+function importLeads(text) {
+  const rows = parseCSV(text); if (rows.length < 2) return '見出しと 1 行以上のリードが要ります。';
+  const head = rows[0].map((h) => h.replace(/\s/g, ''));
+  const ix = (name) => head.indexOf(name);
+  const miss = ['登録日', '流入経路'].filter((h) => ix(h) < 0); if (miss.length) return '列が見つかりません：' + miss.join('・');
+  const g = (r, name) => { const i = ix(name); return i < 0 ? '' : (r[i] || ''); };
+  S.leads = rows.slice(1).map((r) => ({ id: g(r, 'リードID'), reg: g(r, '登録日'), ch: chName(g(r, '流入経路')), ind: g(r, '業種') || '（未記入）', biz: g(r, '対象業務') || '（未記入）', met: MET_YES.test(g(r, '面談')) || !!g(r, '面談日'), metDate: g(r, '面談日') }));
+  save();
+  const met = S.leads.filter((d) => d.met).length;
+  return `${S.leads.length} 件を読み込みました（営業面談 ${met} 件・未 ${S.leads.length - met} 件）。`;
+}
+function leadsToRows() {
+  if (!S.leads.length) return '先にリードの一覧を読み込んでください。';
+  const by = {};
+  for (const d of S.leads) { const m = toMonth(d.reg); if (!m) continue; const k = m + '\t' + d.ch; const o = by[k] || (by[k] = { m, ch: d.ch, lead: 0, meet: 0 }); o.lead++; if (d.met) o.meet++; }
+  for (const v of Object.values(by)) { const o = upsert(v.m, v.ch); o.lead = v.lead; o.meet = v.meet; }
+  sortRows(); save();
+  return `${Object.keys(by).length} 行（月 × 流入経路）の リード・営業面談 を、登録日の月で数えて表に入れました（面談は登録した月に数えます）。`;
+}
+
+/* ── 集計 ── */
+const inPeriod = (r) => period === 'all' || r.m === period;
+const inCh = (c, ch) => !ch || ch === 'all' || c === ch || (ch === 'その他' && !CH_NAMES.includes(c));
+function totals(ch) {
+  const rs = S.rows.filter((r) => inPeriod(r) && inCh(r.ch, ch));
+  const t = {};
+  for (const s of STAGES) { const vs = rs.map((x) => x[s.k]).filter((v) => v != null && v !== ''); t[s.k] = vs.length ? vs.reduce((a, b) => a + Number(b), 0) : null; }
+  return t;
+}
+const rate = (t, a, b) => (t[a] != null && t[b] ? t[a] / t[b] : null);
+
+/* ── 描画 ── */
+function renderKpis(t) {
+  $('#kpis').innerHTML = RATES.map((r) => {
+    const v = rate(t, r.a, r.b);
+    return `<div class="tile"><span class="lb">${esc(r.n)}</span>${v == null ? `<span class="v wait">データ待ち</span>` : `<span class="v">${(v * 100 < 1 ? (v * 100).toFixed(2) : (v * 100).toFixed(1))}<small>%</small></span>`}<span class="f">${esc(r.f)}${v == null ? '' : `（${N(t[r.a])} ÷ ${N(t[r.b])}）`}</span></div>`;
+  }).join('');
+}
+function renderSelects() {
+  const ms = months();
+  if (period !== 'all' && !ms.includes(period)) period = 'all';
+  const po = ['<option value="all">全期間</option>', ...ms.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`)].join('');
+  document.querySelectorAll('select.period').forEach((sel) => { sel.innerHTML = po; sel.value = period; });
+  const chs = CH_NAMES;
+  if (chSel !== 'all' && !chs.includes(chSel)) chSel = 'all';
+  const co = ['<option value="all">すべての経路</option>', ...chs.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`)].join('');
+  document.querySelectorAll('select.chsel').forEach((sel) => { sel.innerHTML = co; sel.value = chSel; });
+  $('#period-note').textContent = ms.length ? `入っている月：${ms.length} か月（${ms[0]}〜${ms[ms.length - 1]}）・${S.rows.length} 行` : 'まだ数値が入っていません。「数値を入れる」から入れると、ここに打率が出ます。';
+}
+function renderFunnel(t) {
+  let h = `<div class="fr hd"><span>段・指標</span><span>データ元・状態</span><span style="text-align:right">件数</span><span>前の段からの打率</span><span>目標 %</span></div>`;
+  STAGES.forEach((s, i) => {
+    const v = t[s.k], prev = i ? STAGES[i - 1] : null;
+    const r = prev ? rate(t, s.k, prev.k) : null;
+    const tg = S.targets[s.k], hasT = tg != null && tg !== '';
+    const short = r != null && hasT && r * 100 < Number(tg);
+    const stk = v != null ? 'have' : s.st;
+    h += `<div class="fr"><div class="nm"><b>${i + 1}　${esc(s.n)}</b><span>${esc(s.m)}</span></div>
+      <div class="src">${badge(stk)}<span>${esc(s.src)}</span></div>
+      <div class="cnt num ${v == null ? 'none' : ''}">${v == null ? '未入力' : N(v)}</div>
+      <div class="rate">${prev ? `<div class="track" data-tip="${esc(prev.n + ' → ' + s.n + '：' + P(r) + (hasT ? '（目標 ' + tg + '%）' : ''))}">${r == null ? '' : `<div class="bar ${short ? 'short' : ''}" style="width:${Math.min(100, r * 100)}%"></div>`}${hasT ? `<div class="tick" style="left:calc(${Math.min(100, tg)}% - 1px)"></div>` : ''}</div><span class="pv ${r == null ? 'none' : ''}">${r == null ? '—' : P(r)}</span>${short ? '<span class="st gap"><i aria-hidden="true">!</i>未達</span>' : ''}` : '<span class="note">起点</span>'}</div>
+      <div class="tg">${prev ? `<input type="number" min="0" max="100" step="0.1" inputmode="decimal" data-target="${s.k}" value="${hasT ? esc(tg) : ''}" aria-label="${esc(prev.n + ' → ' + s.n + ' の目標（%）')}">%` : ''}</div></div>`;
+  });
+  $('#fun').innerHTML = h;
+}
+function leverFor(k) {
+  const s = BI.new.sum, c = BI.content, n = BI.new.pages;
+  return {
+    interest: `導入事例・価格への道：トップから全ページへ最大 ${s.depthMax} 回の押下で着きます。導入事例 ${c.cases} 件を業種・業務・課題で絞れます。`,
+    action: `入口の見せ方：スマホの最初の画面に入口があるページ ${s.fvAnySp}/${n}。本文に入口が無いページ ${s.noBodyConv.length}/${n}。トップは入口が押せるまで PC ${SEC(s.topMsPc)} 秒・スマホ ${SEC(s.topMsSp)} 秒。`,
+    lead: `連絡先を得る所：資料ダウンロードは${BI.new.download.directMode ? '試験表示のため連絡先を取らずに資料を渡しています' : '連絡先の入力があります'}。セミナーの受付中は ${BI.new.seminar.open} 件。お問い合わせの行き先は ${Object.keys(BI.new.contactDest).length} か所に分かれています。`,
+    meet: `リードから面談へ：返答の速さと相手に合う事例。「要因」のタブで、流入経路・業種・対象業務ごとの面談化率と、登録から面談までの日数を見ます。`,
+    visit: `流入：経路ごとの訪問。検索結果の説明文が 70〜120 字のページ ${s.descOk}/${n}、テスト公開は ${s.noindex} ページとも検索に出さない設定です。`,
+  }[k];
+}
+function bottleneckHtml(t) {
+  let worst = null;
+  STAGES.forEach((s, i) => {
+    if (!i) return; const r = rate(t, s.k, STAGES[i - 1].k); const tg = Number(S.targets[s.k]);
+    if (r == null || !tg) return; const gap = (r * 100) / tg;
+    if (gap < 1 && (!worst || gap < worst.gap)) worst = { s, prev: STAGES[i - 1], r, tg, gap };
+  });
+  if (worst) return `<div class="call"><span class="ic" aria-hidden="true">!</span><div><b>いちばん届いていない段：${esc(worst.prev.n)} → ${esc(worst.s.n)}（${P(worst.r)}／目標 ${esc(worst.tg)}%・目標の ${Math.round(worst.gap * 100)}%）</b><p>${esc(leverFor(worst.s.k))}</p></div></div>`;
+  const any = STAGES.some((s) => t[s.k] != null), anyT = Object.values(S.targets).some((v) => v !== '' && v != null);
+  return `<div class="call calm"><span class="ic" aria-hidden="true">○</span><div><b>${!any ? '数値を入れると、どの段で落ちているかを示します' : !anyT ? '目標（%）を入れると、届いていない段を示します' : '入れた目標には全ての段が届いています'}</b><p>段ごとに効くサイトの値：${esc(leverFor('action'))}</p></div></div>`;
+}
+function lineChart(points, label) {
+  const W = 377, H = 144, L = 34, R = 8, T = 13, B = 21;
+  if (!points.length) return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}：データ待ち"><text x="${W / 2}" y="${H / 2}" text-anchor="middle">データ待ち</text></svg>`;
+  const max = Math.max(...points.map((p) => p.v)) || 0.01;
+  const step = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1].find((x) => x * 4 >= max) || 1;
+  const top = Math.ceil(max / step) * step;
+  const x = (i) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (points.length - 1));
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += step) g += `<line class="gr" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 5}" y="${y(v) + 5}" text-anchor="end">${Math.round(v * 1000) / 10}%</text>`;
+  const d = points.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
+  const dots = points.map((p, i) => `<circle class="dt" cx="${x(i)}" cy="${y(p.v)}" r="${points.length > 21 ? 3 : 5}"/>`).join('');
+  const hw = points.length === 1 ? 55 : (W - L - R) / (points.length - 1);
+  const hits = points.map((p, i) => `<rect class="hit" x="${x(i) - hw / 2}" y="0" width="${hw}" height="${H}" data-tip="${esc(p.m + '：' + P(p.v) + '（' + N(p.a) + ' ÷ ' + N(p.b) + '）')}"/>`).join('');
+  const xl = `<text x="${x(0)}" y="${H - 3}" text-anchor="${points.length === 1 ? 'middle' : 'start'}">${esc(points[0].m)}</text>` + (points.length > 1 ? `<text x="${x(points.length - 1)}" y="${H - 3}" text-anchor="end">${esc(points[points.length - 1].m)}</text>` : '');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}の月ごとの推移">${g}${points.length > 1 ? `<path class="ln" d="${d}"/>` : ''}${dots}${xl}${hits}</svg>`;
+}
+function renderTrend() {
+  const ms = months();
+  $('#sm').innerHTML = RATES.map((r) => {
+    const pts = ms.map((m) => { const rs = S.rows.filter((x) => x.m === m && inCh(x.ch, chSel)); const sum = (k) => { const vs = rs.map((x) => x[k]).filter((v) => v != null && v !== ''); return vs.length ? vs.reduce((a, b) => a + Number(b), 0) : null; }; const a = sum(r.a), b = sum(r.b); return a != null && b ? { m, v: a / b, a, b } : null; }).filter(Boolean);
+    const last = pts[pts.length - 1];
+    return `<div class="panel"><h3>${esc(r.n)}</h3><div class="now">${last ? P(last.v) : '—'}</div><div class="fm">${esc(r.f)}${last ? '・' + esc(last.m) : ''}${chSel !== 'all' ? '・' + esc(chSel) : ''}</div>${lineChart(pts, r.n)}</div>`;
+  }).join('');
+}
+function renderSeg() {
+  const by = $('#seg').value, out = $('#segout');
+  if (!S.leads.length) { out.innerHTML = `<div class="call calm"><span class="ic" aria-hidden="true">○</span><div><b>リードの一覧が入っていません</b><p>「数値を入れる」でリードの一覧（CSV）を読み込むと、${esc($('#seg').selectedOptions[0].textContent)}ごとの面談化率が出ます。</p></div></div>`; return; }
+  const g = {};
+  for (const d of S.leads) { const k = by === 'ch' ? (CH_NAMES.includes(d.ch) ? d.ch : 'その他') : (d[by] || '（未記入）'); const o = g[k] || (g[k] = { n: 0, met: 0, days: [] }); o.n++; if (d.met) { o.met++; const a = Date.parse(d.reg), b = Date.parse(d.metDate); if (a && b && b >= a) o.days.push((b - a) / 864e5); } }
+  const caseN = by === 'ind' ? BI.content.indN : by === 'biz' ? BI.content.bizN : null;
+  const avg = S.leads.filter((d) => d.met).length / S.leads.length;
+  const rows = Object.entries(g).sort((a, b) => b[1].n - a[1].n || chOrder(a[0]) - chOrder(b[0]));
+  const med = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a, b) => a - b); const i = Math.floor(s.length / 2); return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
+  out.innerHTML = `<p class="note" style="margin-bottom:13px">棒＝営業面談 ÷ リード。縦の線は全体の平均 ${P(avg)}。</p><div class="hb">` + rows.map(([k, o]) => {
+    const r = o.met / o.n, md = med(o.days);
+    const tip = `${k}：面談 ${o.met}／リード ${o.n}（${P(r)}）` + (md != null ? `・登録から面談まで中央値 ${Math.round(md)} 日` : '');
+    return `<div class="hr" data-tip="${esc(tip)}"><span class="l">${esc(k)}${caseN && caseN[k] != null ? `<br><span class="note">事例 ${caseN[k]} 件</span>` : ''}</span><div class="track"><div class="bar" style="width:${r * 100}%"></div><div class="ref" style="left:${avg * 100}%"></div></div><span class="t num">${P(r)}（${o.met}/${o.n}）${md != null ? `・${Math.round(md)} 日` : ''}${o.n < 5 ? ' <span class="st wait"><i aria-hidden="true">○</i>件数少</span>' : ''}</span></div>`;
+  }).join('') + '</div>';
+}
+function renderGrid() {
+  const head = `<thead><tr><th>月</th><th>流入経路</th>${STAGES.map((s) => `<th class="r">${esc(s.n)}</th>`).join('')}<th><span class="sr">消す</span></th></tr></thead>`;
+  const body = S.rows.length ? S.rows.map((r, i) => `<tr><td><input type="text" value="${esc(r.m || '')}" data-mrow="${i}" aria-label="月"></td><td><input type="text" list="chlist" value="${esc(r.ch || '')}" data-crow="${i}" aria-label="流入経路" style="width:144px"></td>${STAGES.map((s) => `<td class="r"><input type="number" min="0" step="1" inputmode="numeric" value="${r[s.k] == null ? '' : esc(r[s.k])}" data-row="${i}" data-k="${s.k}" aria-label="${esc((r.m || '') + ' ' + (r.ch || '') + ' ' + s.n)}"></td>`).join('')}<td><button class="btn dng" type="button" data-del="${i}" aria-label="${esc((r.m || '') + ' ' + (r.ch || ''))} の行を消す">消す</button></td></tr>`).join('') : `<tr><td colspan="${STAGES.length + 3}" class="note">まだ行がありません。「行を足す」で 1 行目を作るか、CSV を読み込みます。</td></tr>`;
+  $('#mg').innerHTML = head + '<tbody>' + body + '</tbody>' + `<datalist id="chlist">${CH_NAMES.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
+}
+
+/* サイトの測定 */
+function renderSite() {
+  const nw = BI.new, s = nw.sum, o = BI.old, n = nw.pages;
+  $('#site-lead').textContent = `${new Date(nw.measuredAt).toLocaleString('ja-JP')} に、この Mac の実ブラウザ（${nw.browser}）で公開する一式（renewal/site）の ${n} ページを開いて測りました。表示の速さは手元の配信での値で、利用者の回線の速さは含みません。旧サイト（www.newcom07.jp/dbsheet/）の値は ${o.readAt} の読み取り（${o.pages} ページ）です。`;
+  const T = (lb, v, unit, f, cls) => `<div class="tile ${cls || ''}"><span class="lb">${lb}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ''}</span><span class="f">${f}</span></div>`;
+  const cl = s.convLinks;
+  $('#site-tiles').innerHTML = [
+    T('計測タグがあるページ', `${s.tags}`, `/ ${n}`, `旧サイトは GTM ${o.gtm}/${o.pages}・広告タグ ${o.ads}/${o.pages}・チャット（SalesIQ）${o.salesiq}/${o.pages}`),
+    T('トップで入口が押せるまで', SEC(s.topMsPc), '秒', `PC（1440px）。スマホ（375px）は ${SEC(s.topMsSp)} 秒。冒頭の動きの間はヘッダーを隠しています`),
+    T('スマホの最初の画面に入口', `${s.fvAnySp}`, `/ ${n}`, `PC は ${s.fvAnyPc}/${n}。本文の入口が最初の画面にあるのは PC ${s.fvBodyPc}・スマホ ${s.fvBodySp} ページ`),
+    T('本文の最初の入口まで（スマホ）', `${Number(s.firstScrSpMed).toFixed(1)}`, '画面', `本文に入口があるページの中央値。PC は ${Number(s.firstScrPcMed).toFixed(1)} 画面。本文に入口が無いページ ${s.noBodyConv.length}/${n}`),
+    T('成約への入口のリンク（HTML の中）', `${cl.contact + cl.download + cl.tutorial + cl.simulation + cl.seminar}`, '本', `お問い合わせ ${cl.contact}・資料DL ${cl.download}・チュートリアル ${cl.tutorial}・料金シミュレーション ${cl.simulation}・セミナー ${cl.seminar}`, 'mini'),
+    T('表示の速さ（LCP・中央値）', `${N(s.lcpSpMed)}`, 'ms', `スマホ。PC ${N(s.lcpPcMed)} ms。最も遅いのは「${esc(s.lcpSpMaxName)}」${N(s.lcpSpMax)} ms（冒頭の動きの後に大きな文字が出るため）。手元の配信の値`, 'mini'),
+    T('検索の基本の項目', `${s.h1Ok}`, `/ ${n}`, `h1 が 1 個のページ。title 32 字以内 ${s.titleOk}・説明文 70〜120 字 ${s.descOk}・構造化データ ${s.ldOk}・見出しの飛び無し ${s.headOk}`, 'mini'),
+    T('エラー', `${s.errors}`, '件', `読めない物 ${s.failed}・スマホの横はみ出し ${s.overflowSp} ページ・alt の無い画像 ${s.imgNoAlt}/${s.imgs}`, 'mini'),
+  ].join('');
+  const rs = nw.rows.slice().sort((a, b) => (b.firstScrSp == null ? 99 : b.firstScrSp) - (a.firstScrSp == null ? 99 : a.firstScrSp));
+  const mx = Math.max(...rs.map((r) => r.firstScrSp || 0), 1);
+  $('#scr').innerHTML = rs.map((r) => `<div class="hr" data-tip="${esc(r.name + '：' + (r.firstScrSp == null ? '本文に入口なし' : r.firstScrSp.toFixed(1) + ' 画面（' + N(Math.round(r.firstScrSp * 812)) + 'px）') + '・ページの高さ ' + N(r.heightSp) + 'px')}"><span class="l">${esc(r.name)}</span><div class="track">${r.firstScrSp == null ? '' : `<div class="bar" style="width:${(r.firstScrSp / mx) * 100}%"></div>`}<div class="ref" style="left:${(1 / mx) * 100}%"></div></div><span class="t num">${r.firstScrSp == null ? '<span class="st gap"><i aria-hidden="true">!</i>本文に入口なし</span>' : r.firstScrSp.toFixed(1) + ' 画面'}</span></div>`).join('');
+  renderSiteTable();
+}
+const COLS = [
+  { k: 'name', n: 'ページ', f: (r) => `<td class="nm">${esc(r.name)}<br><span class="note">${esc(r.file)}</span></td>`, v: (r) => r.file },
+  { k: 'depth', n: 'トップから', f: (r) => `<td class="r num">${r.depth == null ? '—' : r.depth + ' 回'}</td>` },
+  { k: 'inbound', n: '来るリンク', f: (r) => `<td class="r num">${r.inbound}</td>` },
+  { k: 'contact', n: '問合せ', f: (r) => `<td class="r num">${r.conv.contact}</td>`, v: (r) => r.conv.contact },
+  { k: 'download', n: '資料DL', f: (r) => `<td class="r num">${r.conv.download}</td>`, v: (r) => r.conv.download },
+  { k: 'tutorial', n: 'チュートリアル', f: (r) => `<td class="r num">${r.conv.tutorial}</td>`, v: (r) => r.conv.tutorial },
+  { k: 'simulation', n: '料金シミュ', f: (r) => `<td class="r num">${r.conv.simulation}</td>`, v: (r) => r.conv.simulation },
+  { k: 'fvAnyPc', n: '最初の画面 PC', f: (r) => `<td>${r.fvAnyPc ? '<span class="yes">✓</span> ' + r.fvAnyPc : '<span class="no">!</span> 0'}</td>` },
+  { k: 'fvAnySp', n: '最初の画面 スマホ', f: (r) => `<td>${r.fvAnySp ? '<span class="yes">✓</span> ' + r.fvAnySp : '<span class="no">!</span> 0'}</td>` },
+  { k: 'firstScrSp', n: '本文の入口まで', f: (r) => `<td class="r num">${r.firstScrSp == null ? '<span class="no">!</span> なし' : r.firstScrSp.toFixed(1) + ' 画面'}</td>`, v: (r) => (r.firstScrSp == null ? 999 : r.firstScrSp) },
+  { k: 'lcpSp', n: 'LCP スマホ', f: (r) => `<td class="r num">${N(r.lcpSp)} ms</td>` },
+  { k: 'kb', n: '容量', f: (r) => `<td class="r num">${N(r.kb)} KB</td>` },
+  { k: 'titleZen', n: 'title 字', f: (r) => `<td class="r num">${r.titleZen}${r.titleZen > 32 ? ' <span class="no">!</span>' : ''}</td>` },
+  { k: 'descZen', n: '説明文 字', f: (r) => `<td class="r num">${r.descZen}${r.descZen < 70 || r.descZen > 120 ? ' <span class="no">!</span>' : ''}</td>` },
+  { k: 'h1', n: 'h1', f: (r) => `<td class="r num">${r.h1}${r.h1 !== 1 ? ' <span class="no">!</span>' : ''}</td>` },
+  { k: 'ld', n: '構造化データ', f: (r) => `<td>${r.ld.length ? esc(r.ld.join('・')) : '<span class="no">!</span> なし'}</td>`, v: (r) => r.ld.length },
+  { k: 'tags', n: '計測タグ', f: (r) => `<td>${r.tags ? '<span class="yes">✓</span> あり' : '<span class="no">!</span> なし'}</td>`, v: (r) => (r.tags ? 1 : 0) },
+  { k: 'errors', n: 'エラー', f: (r) => `<td class="r num">${r.errors + r.failed}</td>`, v: (r) => r.errors + r.failed },
+];
+let siteSort = { k: 'firstScrSp', dir: -1 };
+function renderSiteTable() {
+  const c = COLS.find((x) => x.k === siteSort.k); const val = c.v || ((r) => r[c.k]);
+  const rows = BI.new.rows.slice().sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * siteSort.dir; });
+  $('#sitetab').innerHTML = `<thead><tr>${COLS.map((x) => `<th scope="col" tabindex="0" data-sort="${x.k}" ${x.k === siteSort.k ? `aria-sort="${siteSort.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${esc(x.n)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${COLS.map((x) => x.f(r)).join('')}</tr>`).join('')}</tbody>`;
+}
+
+/* 中身 */
+function renderContent() {
+  const c = BI.content; const max = Math.max(...c.ind.flatMap((i) => c.biz.map((b) => c.matrix[i][b])), 1);
+  $('#mx-h').textContent = `導入事例 ${c.cases} 件（業種 × 対象業務）`;
+  const cell = (v) => { if (!v) return `<td class="z">0</td>`; const a = [0, .13, .34, .55, .89][Math.min(4, Math.ceil((v / max) * 4))]; return `<td style="background:rgba(11,107,203,${a});color:${a > .5 ? '#FFFFFF' : 'var(--ink)'}">${v}</td>`; };
+  $('#mx').innerHTML = `<thead><tr><th class="rh" scope="col">業種 ＼ 対象業務</th>${c.biz.map((b) => `<th scope="col">${esc(b)}</th>`).join('')}<th scope="col" class="r">計</th></tr></thead><tbody>${c.ind.map((i) => `<tr><th class="rh" scope="row">${esc(i)}</th>${c.biz.map((b) => cell(c.matrix[i][b])).join('')}<td>${c.indN[i]}</td></tr>`).join('')}<tr><th class="rh" scope="row">計</th>${c.biz.map((b) => `<td>${c.bizN[b]}</td>`).join('')}<td>${c.cases}</td></tr></tbody>`;
+  const im = Math.max(...Object.values(c.issueN), 1);
+  $('#issue').innerHTML = Object.entries(c.issueN).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="hr" data-tip="${esc(k + '：' + v + ' 件')}"><span class="l">${esc(k)}</span><div class="track"><div class="bar" style="width:${(v / im) * 100}%"></div></div><span class="t num">${v} 件</span></div>`).join('');
+  $('#docs-h').textContent = `資料 ${c.docs.length} 点（資料ダウンロード）`;
+  $('#docs').innerHTML = c.docs.map((d) => `<li>${esc(d.name)}（${esc(d.format)}${d.local ? '' : '・公開中のサイトのファイル'}）</li>`).join('');
+  const sm = BI.new.seminar;
+  $('#sem').innerHTML = `Webセミナー：申込の締切 ${sm.deadlines.map((d) => esc(d.replace('T', ' ').replace(/:00\+09:00$/, ''))).join('・') || 'なし'}。この画面を作った時点で受付中 <b>${sm.open} 件</b>。`;
+}
+
+/* 計測の穴 */
+let GAPS = [];
+function renderGaps() {
+  const nw = BI.new, s = nw.sum, o = BI.old, n = nw.pages;
+  const cd = Object.entries(nw.contactDest).map(([u, v]) => `${u.replace(/^https?:\/\//, '')}（${v} 本）`).join('・');
+  const G = [
+    { t: '新しいサイトに計測タグが無い', what: `新しいサイトで計測タグがあるページは ${s.tags}/${n}。旧サイトは GTM（${o.gtmIds.filter((g) => g !== 'GTM-T7S7HMT').join('・')}）が ${o.gtm}/${o.pages}、Google 広告のタグ（${o.adsIds.join('・')}）が ${o.ads}/${o.pages} ページにあります。このまま本番に切り替えると、その日から流入経路ごとの訪問が測れなくなり、Google 広告の成果も数えられなくなります。`, fix: '本番（KDDI のサーバー）へ出す一式の全ページの <head> に、旧サイトと同じ GTM のコンテナを入れる。テスト公開（noindex）には入れない。', st: ['流入（訪問）', '関心', '行動'] },
+    { t: '申込・問い合わせのフォームが別のドメインにある', what: `お問い合わせは ${cd} にあり、新しいサイトとはドメインが違います。そのままでは、フォームへ移った所で流入経路が途切れ、Google 広告・YouTube・DM から来た人のリードが「他サイトから」や「直接」に数えられます。`, fix: 'GA4 のクロスドメイン測定に、新しいサイトとフォームの 2 つのドメインを登録する。フォームに隠し項目（utm_source・utm_medium・utm_campaign）を置き、CRM のリードへ流入経路として渡す。', st: ['リード'] },
+    { t: 'リードと面談に流入経路が残っているか（確かめが要る）', what: '流入経路ごとの面談の数は、CRM のリードに「流入経路」の欄が無いと出せません。要因のタブもこの欄を使います。', fix: 'CRM のリードに「流入経路」（この画面の 9 つの名前）と「UTM」の欄、面談に「面談日」の欄をそろえる。電話・紹介・展示会の名刺は、営業が登録の時に選ぶ。', st: ['リード', '営業面談'] },
+    { t: 'DM・YouTube・展示会のリンクに UTM が無いと「直接」に混ざる', what: 'メールや紙の DM の QR コード、YouTube の説明欄、展示会のパンフのリンクは、UTM を付けないと GA4 では「直接」や「他サイトから」になり、経路ごとの打率が分かれません。', fix: '下の「流入経路の付け方」の表のとおり、出す前にリンクと QR コードの URL に UTM を付ける。', st: ['流入（訪問）'] },
+    { t: 'AI 検索からの訪問が「他サイトから」「直接」に混ざる', what: 'GA4 の標準のチャネルには AI 検索がありません。ChatGPT・Perplexity・Gemini・Copilot・Claude の回答から来た訪問は「他サイトから」（参照元 chatgpt.com など）に入り、スマホのアプリからは元が渡らず「直接」に入る物もあります。Google の AI による概要・AI モードからのクリックは「サイト検索」と見分けられません。', fix: 'GA4 の管理 → チャネル グループで「AI 検索」を作り、参照元が chatgpt\\.com|openai|perplexity|gemini\\.google|copilot\\.microsoft|claude\\.ai|you\\.com に一致する物を「他サイトから」より上の順に置く。CRM の流入経路にも「AI 検索」を足す。AI に引用される準備（構造化データ・AI のクローラーを止めない）は、作り直しのサイトで進めています。', st: ['流入（訪問）', 'リード'] },
+    { t: '入口のクリックを数えていない', what: `成約への入口は全ページで ${s.convLinks.contact + s.convLinks.download + s.convLinks.tutorial + s.convLinks.simulation + s.convLinks.seminar} 本ありますが、押された数を数える仕組みがありません。どの経路の人がどの入口を押したかが分かりません。`, fix: '下の表のイベント（cta_click など）を GTM で設定する。ページの HTML は変えずに、リンク先の URL で見分けられます。', st: ['行動'] },
+    { t: '資料ダウンロードで連絡先を取っていない', what: nw.download.directMode ? `資料ダウンロードは試験表示のため、入力欄を隠して ${BI.content.docs.length} 点の資料をそのまま渡しています。資料を取った人がリードとして残りません。` : '資料ダウンロードには連絡先の入力があります。', fix: '本番では送信先を決める（PHP を使わない方針のため、Zoho のフォームなど外部の受付を使う案）。送信の完了で generate_lead を送り、UTM も一緒に渡す。', st: ['リード'] },
+    { t: 'セミナーの申込の入口が 0 件', what: `Webセミナーの締切（${nw.seminar.deadlines.map((d) => d.slice(0, 10)).join('・')}）を過ぎ、受付中は ${nw.seminar.open} 件です。「Webセミナー・展示会」の経路からのリードが今は入りません。`, fix: '次のセミナーの画像・締切・申込ページをそろえる。申込の完了を generate_lead（form_type=seminar）で数える。', st: ['リード'] },
+    { t: '入口が見えない時間と場所がある', what: `トップでは、冒頭の動きが終わるまでヘッダー（資料DL・お問い合わせ）を隠しています。押せるまで PC ${SEC(s.topMsPc)} 秒・スマホ ${SEC(s.topMsSp)} 秒。スマホの最初の画面に入口が無いページは ${n - s.fvAnySp}/${n}、本文に入口が無いページは ${s.noBodyConv.length}/${n}（${s.noBodyConv.filter((x) => !/^事例：/.test(x)).join('・')}）です。`, fix: '測り方：GTM で「トップを開いてから最初の入口を押すまでの秒数」と、冒頭の動きの間に離れた割合を経路ごとに取る。直すかは、その数値を見てから決める。', st: ['行動'] },
+    { t: 'お問い合わせの行き先が 2 か所', what: `お問い合わせのリンク先が ${cd} に分かれています。送信の完了を数える時に、片方だけを数えると打率が低く出ます。`, fix: '両方のフォームの完了を同じイベント名（generate_lead・form_type=contact）で数え、両方にクロスドメインと UTM の隠し項目を入れる。', st: ['リード'] },
+    { t: 'チャット（SalesIQ）が新しいサイトに無い', what: `旧サイトでは ${o.salesiq}/${o.pages} ページで Zoho SalesIQ（チャット・訪問者の記録）を読み込んでいます。新しいサイトにはありません。チャットから来ていたリードの入口と、訪問者の流入経路をリードへ渡す記録が消えます。`, fix: '本番で SalesIQ を入れるかを決める。入れる場合は GTM から読み込み、流入元の記録を CRM のリードへ渡す。', st: ['行動', 'リード'] },
+  ];
+  GAPS = G;
+  $('#gaplist').innerHTML = G.map((g, i) => `<div class="gp"><div class="hd"><span class="no">${String(i + 1).padStart(2, '0')}</span>${badge('gap')}${g.st.map((x) => `<span class="st wait"><i aria-hidden="true">→</i>${esc(x)}</span>`).join('')}</div><b>${esc(g.t)}</b><p>${esc(g.what)}</p><p><span>直し方：</span>${esc(g.fix)}</p></div>`).join('');
+  const U = [
+    ['ダイレクトメール（メール）', 'utm_source=dm-2026-12・utm_medium=email・utm_campaign=<案内の名前>', '本文のリンク全て'],
+    ['ダイレクトメール（紙）', 'utm_source=dm-2026-12・utm_medium=print・utm_campaign=<案内の名前>', 'QR コードの URL'],
+    ['YouTube', 'utm_source=youtube・utm_medium=video・utm_campaign=<動画の名前>', '説明欄・概要欄・固定コメントのリンク'],
+    ['Google 広告', '自動タグ設定（gclid）を有効にする。UTM は付けなくてよい', '広告の管理画面'],
+    ['AI 検索', '付けられない（リンクは AI のサービスが作る）。GA4 の参照元で分ける（計測の穴の 05）', 'GA4 の管理画面'],
+    ['Webセミナー', 'utm_source=seminar-<開催日>・utm_medium=seminar', '案内メール・資料・終了後のメール'],
+    ['展示会', 'utm_source=expo-<展示会の名前>・utm_medium=print', 'パンフ・名刺・ポスターの QR コード'],
+    ['会社サイト・製品サイト・FAQ', '付けない（「他サイトから」に入る）。どのページから来たかは GA4 の参照元で見る', '—'],
+  ];
+  $('#utm').innerHTML = `<thead><tr><th>流入経路</th><th>付ける値</th><th>どこに</th></tr></thead><tbody>${U.map((u) => `<tr><td>${esc(u[0])}</td><td class="mk">${esc(u[1])}</td><td>${esc(u[2])}</td></tr>`).join('')}</tbody>`;
+  const EV = [
+    ['cta_click', '成約への入口を押した', 'cta_type（contact・download・tutorial・simulation・seminar）、cta_region（header・body・footer）、page_path', '行動'],
+    ['file_download', '資料のファイルを取った（GA4 の拡張計測）', 'file_name', '行動'],
+    ['simulation_use', '料金シミュレーションの値を変えた', 'plan、users', '行動'],
+    ['case_filter', '導入事例を絞り込んだ', 'biz、ind、issue', '関心'],
+    ['generate_lead', 'お問い合わせ・資料請求・セミナー申込の送信が完了した', 'form_type（contact・download・seminar）。流入経路は GA4 が自動で付ける', 'リード'],
+    ['scroll', 'ページの 90% まで読んだ（GA4 の拡張計測）', 'percent_scrolled', '関心'],
+  ];
+  $('#events').innerHTML = `<thead><tr><th>イベント名</th><th>いつ送るか</th><th>付ける値</th><th>段</th></tr></thead><tbody>${EV.map((e) => `<tr><td class="mk">${esc(e[0])}</td><td>${esc(e[1])}</td><td>${esc(e[2])}</td><td>${esc(e[3])}</td></tr>`).join('')}</tbody>`;
+}
+function renderMethod() {
+  const nw = BI.new, o = BI.old;
+  $('#chdef').innerHTML = `<thead><tr><th>流入経路</th><th>GA4 のチャネル・UTM</th><th>何が入るか</th></tr></thead><tbody>${CHANNELS.map((c) => `<tr><td><b>${esc(c.n)}</b><br><span class="note">${esc(c.d)}</span></td><td class="mk">${esc(c.ga)}</td><td>${esc(c.note())}</td></tr>`).join('')}</tbody>`;
+  const R = [
+    ['新しいサイトの全ページ', badge('ok'), `${new Date(nw.measuredAt).toLocaleString('ja-JP')}`, `bi/tools/measure-site.cjs（実ブラウザ・幅 1440px と 375px・外への通信は止め、書体だけ読む）`],
+    ['旧サイトの計測タグ・フォーム', badge('ok'), o.readAt, 'renewal/survey（読み取りの記録。タグの通信は止めて読んだ）'],
+    ['導入事例の分類・資料・セミナー', badge('ok'), new Date(BI.generatedAt).toLocaleString('ja-JP'), 'dbsheet-site の uservoice-filter.json・download.html・seminar_info.html'],
+    ['流入経路ごとの訪問・関心・行動', badge('wait'), '—', 'GA4（旧サイト）の「セッションのデフォルト チャネル グループ」で月ごとに書き出す。新しいサイトはタグを入れてから'],
+    ['流入経路ごとのリード・営業面談', badge('wait'), '—', 'CRM のリードの一覧（流入経路・面談日）を CSV で書き出して読み込む'],
+  ];
+  $('#srcs').innerHTML = `<thead><tr><th>何を</th><th>状態</th><th>いつ</th><th>どう測るか</th></tr></thead><tbody>${R.map((r) => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td class="num">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody>`;
+  $('#foot').textContent = `画面を作った時刻：${new Date(BI.generatedAt).toLocaleString('ja-JP')}。作り直し：node bi/tools/measure-site.cjs → python3 bi/tools/build.py`;
+}
+
+/* ── 全体像（ヒーローと同じ Excel の見た目） ── */
+let SHEET = {}, selRef = '', LASTROW = 11;
+const COLS_X = ['A', 'B', 'C', 'D', 'E', 'F'];
+const TABNAME = { overview: '全体像', funnel: '5 段の打率', trend: '推移', factors: '要因', input: '数値を入れる', site: 'サイトの測定', content: '中身', gaps: '計測の穴', method: '測り方' };
+function sheetModel() {
+  const M = {};
+  const hd = [['流入経路', `A 列：流入経路（${CH_NAMES.length} つ）。経路の決め方は「測り方」のタブ`, 'method'], ['訪問', 'B 列：流入（訪問）の数。GA4 のチャネルから', 'input'], ['リード', 'C 列：リードの数。CRM の流入経路の欄から', 'input'], ['<span class="pc">営業</span>面談', 'D 列：営業面談の数。CRM の面談日から', 'input'], ['<span class="pc">面談までの</span>打率', 'E 列：面談までの打率 ＝ 営業面談 ÷ 訪問 ＝ D ÷ B', 'funnel'], ['面談化率', 'F 列：面談化率 ＝ 営業面談 ÷ リード ＝ D ÷ C', 'factors']];
+  hd.forEach(([h, fx, go], i) => { M[COLS_X[i] + 1] = { html: `<span>${h}</span>`, fx, go, cls: 'hd' + (i ? ' rt' : '') }; });
+  const rows = CH_NAMES.map((c) => ({ ch: c, key: c, t: totals(c) }));
+  const tot = totals('all');
+  const maxR = Math.max(0, ...rows.map((r) => rate(r.t, 'meet', 'visit') || 0));
+  const put = (r, row, isTot) => {
+    const t = row.t, def = CHANNELS.find((c) => c.n === row.key);
+    const e = rate(t, 'meet', 'visit'), f = rate(t, 'meet', 'lead');
+    const cnt = (k, col, lab) => (t[k] == null ? { html: '未入力', cls: 'mute rt', fx: `（未入力）${row.ch} の${lab}`, go: 'input', ch: row.key } : { html: N(t[k]), cls: 'r', fx: `=${t[k]}　${row.ch} の${lab}`, go: 'funnel', ch: row.key });
+    M['A' + r] = { html: `<span class="nm"><b>${esc(row.ch)}</b>${def ? `<span>${esc(def.d)}</span>` : ''}</span>`, fx: def ? `${def.n}（GA4：${def.ga}）　${def.note()}` : `${row.ch}：${isTot ? '全ての流入経路の合計' : ''}`, go: 'funnel', ch: row.key };
+    M['B' + r] = cnt('visit', 'B', '訪問');
+    M['C' + r] = cnt('lead', 'C', 'リード');
+    M['D' + r] = cnt('meet', 'D', '営業面談');
+    M['E' + r] = { html: e == null ? (t.visit == null && t.meet == null ? '—' : 'データ待ち') : `${isTot ? '' : `<div class="track"><div class="bar" style="width:${maxR ? (e / maxR) * 100 : 0}%"></div></div>`}<span class="pv">${P(e)}</span>`, cls: e == null ? 'mute rt' : isTot ? 'r' : '', fx: `=D${r}/B${r}　${row.ch}：営業面談 ÷ 訪問 = ${e == null ? 'データ待ち' : P(e) + '（' + N(t.meet) + ' ÷ ' + N(t.visit) + '）'}${isTot || e == null ? '' : '。棒は表の中の最大を端にした長さ'}`, go: 'funnel', ch: row.key };
+    M['F' + r] = { html: f == null ? '—' : P(f), cls: f == null ? 'mute rt' : 'r', fx: `=D${r}/C${r}　${row.ch}：営業面談 ÷ リード = ${f == null ? 'データ待ち' : P(f) + '（' + N(t.meet) + ' ÷ ' + N(t.lead) + '）'}`, go: 'factors', ch: row.key };
+  };
+  rows.forEach((row, i) => put(i + 2, row, false));
+  LASTROW = rows.length + 2;
+  put(LASTROW, { ch: '合計', key: null, t: tot }, true);
+  M['A' + LASTROW].html = '<span class="nm"><b>合計</b><span>全ての流入経路</span></span>';
+  return M;
+}
+const plain = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+function renderSheet(focus) {
+  SHEET = sheetModel();
+  if (!SHEET[selRef]) selRef = 'E' + LASTROW;
+  const sc = selRef[0], sr = +selRef.slice(1);
+  let h = '<colgroup><col class="crn"><col class="ca"><col class="cb"><col class="cb c-h"><col class="cb"><col class="ce"><col class="cf c-h"></colgroup>';
+  h += `<thead><tr><th class="rn" aria-hidden="true"></th>${COLS_X.map((c) => `<th scope="col" class="${c === sc ? 'on' : ''} ${c === 'C' || c === 'F' ? 'c-h' : ''}">${c}</th>`).join('')}</tr></thead><tbody>`;
+  for (let r = 1; r <= LASTROW; r++) {
+    h += `<tr class="${r === LASTROW ? 'tot' : ''}"><th scope="row" class="rn ${r === sr ? 'on' : ''}">${r}</th>`;
+    for (const c of COLS_X) { const ref = c + r, m = SHEET[ref]; h += `<td class="${c === 'C' || c === 'F' ? 'c-h' : ''}"><button type="button" class="cell ${m.cls || ''} ${ref === selRef ? 'sel' : ''}" data-ref="${ref}" tabindex="${ref === selRef ? 0 : -1}" aria-label="${esc(ref + ' ' + (plain(m.html) || '空'))}">${m.html}</button></td>`; }
+    h += '</tr>';
+  }
+  $('#sheet').innerHTML = h + '</tbody>';
+  const m = SHEET[selRef];
+  $('#xname').textContent = selRef;
+  $('#xin').textContent = m.fx || '';
+  $('#xgo').href = '#' + m.go; $('#xgo').textContent = TABNAME[m.go] + ' →';
+  if (focus) $(`#sheet [data-ref="${selRef}"]`).focus();
+}
+function goCell() { const m = SHEET[selRef]; if (!m) return; chSel = m.ch || 'all'; render(); location.hash = m.go; }
+function renderOverview() {
+  renderSheet();
+  const s = BI.new.sum, n = BI.new.pages;
+  $('#xstatus').innerHTML = `<span class="dot" aria-hidden="true"></span>準備完了<span class="sep"></span>経路 <b>${LASTROW - 2}</b><span class="sep"></span>入力 <b>${months().length}</b> か月・<b>${S.rows.length}</b> 行・リード <b>${S.leads.length}</b> 件<span class="sep"></span>測定 <b>${n}</b> ページ × 2 幅<span class="sep"></span>計測の穴 <b>${GAPS.length}</b> 件`;
+  $('#ov-site').innerHTML = [
+    ['計測タグがあるページ', `${s.tags}<small>/ ${n}</small>`],
+    ['トップで入口が押せるまで（PC）', `${SEC(s.topMsPc)}<small>秒</small>`],
+    ['スマホの最初の画面に入口', `${s.fvAnySp}<small>/ ${n}</small>`],
+    ['本文に入口が無いページ', `${s.noBodyConv.length}<small>/ ${n}</small>`],
+  ].map(([k, v]) => `<span>${esc(k)}</span><b>${v}</b>`).join('');
+  $('#ov-gaps').innerHTML = GAPS.slice(0, 2).map((g, i) => `<span>${String(i + 1).padStart(2, '0')}　${esc(g.t)}</span><b></b>`).join('') + `<span>ほか（全部で ${GAPS.length} 件）</span><b>${GAPS.length - 2}<small>件</small></b>`;
+}
+/* ── タブ ── */
+const TABS = Object.keys(TABNAME);
+function showTab(id) {
+  if (!TABS.includes(id)) id = 'overview';
+  for (const k of TABS) document.getElementById(k).hidden = k !== id;
+  const nav = $('.tabs');
+  document.querySelectorAll('[data-tab]').forEach((a) => {
+    const on = a.dataset.tab === id; a.setAttribute('aria-selected', on ? 'true' : 'false'); a.tabIndex = on ? 0 : -1;
+    if (on) nav.scrollLeft = a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2;
+  });
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+function renderStamp() {
+  const s = BI.new.sum;
+  $('#stamp').textContent = `サイトの測定：${new Date(BI.new.measuredAt).toLocaleString('ja-JP')}／入れた数値：${months().length} か月・${S.rows.length} 行・リード ${S.leads.length} 件`;
+  $('#st-measured').textContent = `${BI.new.pages} ページ × 2 幅を測定済み`;
+  $('#st-measured-f').textContent = `新しいサイトの入口・速さ・検索の項目・計測タグ（${s.tags}/${BI.new.pages}）、旧サイトのタグ（${BI.old.pages} ページ）、事例 ${BI.content.cases} 件・資料 ${BI.content.docs.length} 点。流入経路ごとの数は入力待ち。`;
+}
+function render() {
+  renderSelects();
+  const tAll = totals('all'), tSel = totals(chSel);
+  renderKpis(tAll); renderFunnel(tSel);
+  $('#bottleneck').innerHTML = bottleneckHtml(tSel);
+  $('#ov-bn').innerHTML = `<a href="#funnel">${bottleneckHtml(tAll)}</a>`;
+  renderTrend(); renderSeg(); renderGrid(); renderStamp(); renderOverview();
+}
+
+/* ── 操作 ── */
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.classList.contains('period')) { period = el.value; render(); return; }
+  if (el.classList.contains('chsel')) { chSel = el.value; render(); return; }
+  if (el.id === 'seg') { renderSeg(); return; }
+  if (el.dataset.target) { S.targets[el.dataset.target] = el.value === '' ? null : Number(el.value); save(); return; }
+  if (el.dataset.row) { S.rows[+el.dataset.row][el.dataset.k] = el.value === '' ? null : Number(el.value); save(); return; }
+  if (el.dataset.crow) { S.rows[+el.dataset.crow].ch = chName(el.value); sortRows(); save(); return; }
+  if (el.dataset.mrow) { const m = toMonth(el.value); if (m) { S.rows[+el.dataset.mrow].m = m; sortRows(); } save(); return; }
+  if (el.id === 'file-rows' || el.id === 'file-leads') {
+    const f = el.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onload = () => { const isR = el.id === 'file-rows'; $(isR ? '#msg-rows' : '#msg-leads').textContent = isR ? importRows(rd.result) : importLeads(rd.result); el.value = ''; };
+    rd.readAsText(f, 'utf-8'); return;
+  }
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#xgo')) { e.preventDefault(); goCell(); return; }
+  const b = e.target.closest('button,th[data-sort]'); if (!b) return;
+  if (b.dataset.ref) { selRef = b.dataset.ref; renderSheet(true); return; }
+  if (b.dataset.sort) { siteSort = { k: b.dataset.sort, dir: siteSort.k === b.dataset.sort ? -siteSort.dir : -1 }; renderSiteTable(); return; }
+  if (b.dataset.del != null) { S.rows.splice(+b.dataset.del, 1); save(); return; }
+  switch (b.id) {
+    case 'add-row': { const last = S.rows[S.rows.length - 1]; const d = new Date(); const m = last ? last.m : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); const used = S.rows.filter((r) => r.m === m).map((r) => r.ch); const ch = CH_NAMES.find((c) => !used.includes(c)) || 'その他'; upsert(m, ch); sortRows(); save(); break; }
+    case 'dl-rows': saveFile('流入経路_営業面談_月ごとの数.csv', [csvLine(ROW_HEAD), ...S.rows.map((r) => csvLine([r.m, r.ch, ...STAGES.map((s) => r[s.k])]))].join('\r\n')); break;
+    case 'tpl-rows': saveFile('流入経路_営業面談_月ごとの数_見本.csv', csvLine(ROW_HEAD)); break;
+    case 'tpl-leads': saveFile('流入経路_営業面談_リード一覧_見本.csv', csvLine(LEAD_HEAD)); break;
+    case 'imp-rows': $('#msg-rows').textContent = importRows($('#csv-rows').value); break;
+    case 'imp-leads': $('#msg-leads').textContent = importLeads($('#csv-leads').value); break;
+    case 'leads-to-rows': $('#msg-leads').textContent = leadsToRows(); break;
+    case 'clear': if (confirm('入れた月ごとの数・目標・リードの一覧を、このブラウザから全て消します。元に戻せません。消しますか？')) { S = { rows: [], targets: {}, leads: [] }; save(); } break;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  const cell = e.target.closest && e.target.closest('#sheet [data-ref]');
+  if (cell) {
+    const vis = COLS_X.filter((c) => { const b = $(`#sheet [data-ref="${c}1"]`); return b && b.offsetParent !== null; });
+    const ci = Math.max(0, vis.indexOf(selRef[0])), ri = +selRef.slice(1);
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (mv) { e.preventDefault(); selRef = vis[Math.max(0, Math.min(vis.length - 1, ci + mv[0]))] + Math.max(1, Math.min(LASTROW, ri + mv[1])); renderSheet(true); return; }
+    if (e.key === 'Enter') { e.preventDefault(); goCell(); return; }
+  }
+  const tab = e.target.closest && e.target.closest('[role=tab]');
+  if (tab && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); const i = TABS.indexOf(tab.dataset.tab), j = (i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length;
+    location.hash = TABS[j]; $(`[data-tab="${TABS[j]}"]`).focus(); return;
+  }
+  const th = e.target.closest && e.target.closest('th[data-sort]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); }
+});
+/* 触れた所の値 */
+const tip = $('#tip');
+document.addEventListener('pointermove', (e) => {
+  const el = e.target.closest && e.target.closest('[data-tip]');
+  if (!el) { tip.classList.remove('on'); return; }
+  tip.textContent = el.getAttribute('data-tip'); tip.classList.add('on');
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 13, y = e.clientY + 13;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 13; if (y + h > innerHeight - 8) y = e.clientY - h - 13;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+});
+document.addEventListener('pointerleave', () => tip.classList.remove('on'));
+
+renderSite(); renderContent(); renderGaps(); renderMethod(); render(); showTab(location.hash.slice(1));
+</script>
+</body>
+</html>
